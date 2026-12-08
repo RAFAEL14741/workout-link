@@ -1,16 +1,19 @@
-# React + Vite
+# Workout Link
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+One live link per client. The coach edits the plan, and the client's link updates. Clients open it inside WhatsApp or Instagram, tick off sets, log weights and leave notes.
 
-Currently, two official plugins are available:
+- Coach dashboard: `/coach`
+- Client link: `/w/<code>` (demo client: `/w/demo`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Modes
+- **Demo** (no env vars): sample data, saved in the browser only. This is what the GitHub Pages test link runs.
+- **Live**: set `VITE_SUPABASE_URL` + `VITE_SUPABASE_KEY` (publishable/anon key, never the service_role key) and run `supabase/schema.sql` once in the Supabase SQL Editor. Create the coach login in Supabase → Auth → Users.
 
-## React Compiler
+Optional: `VITE_COACH_NAME` for the brand name, `public/logo.png` for the logo.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Deploy
+- GitHub Pages (test): automatic on every push to `main` (`.github/workflows/pages.yml`).
+- Netlify (real): build `npm run build`, publish `dist` (see `netlify.toml`).
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Stack
+React 19 + Vite + Tailwind v4 + Supabase.
