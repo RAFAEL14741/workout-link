@@ -344,6 +344,8 @@ function Activity({ c, days }) {
         ) : <p className="text-sm text-muted">As cargas aparecem aqui quando ela registrar.</p>}
       </div>
 
+      <CoachCardio c={c} />
+
       <div className="bg-white border border-line rounded-[20px] p-5 flex flex-col gap-3">
         <div className="font-semibold">Recados da {c.name.split(' ')[0]}</div>
         {act?.notes?.length ? act.notes.map((n) => (
@@ -354,5 +356,37 @@ function Activity({ c, days }) {
         )) : <p className="text-sm text-muted">Nenhum recado ainda.</p>}
       </div>
     </section>
+  )
+}
+
+const KIND_PT = { corrida: 'Corrida', caminhada: 'Caminhada', esteira: 'Esteira', bike: 'Bike', eliptico: 'Elíptico', escada: 'Escada', remo: 'Remo', corda: 'Corda', natacao: 'Natação', danca: 'Dança', outro: 'Outro' }
+function CoachCardio({ c }) {
+  const [logs, setLogs] = useState([])
+  const [goal, setGoal] = useState(String(c.cardio_goal_min ?? 150))
+  useEffect(() => { coach.getCardio(c.id).then(setLogs).catch(() => {}) }, [c.id])
+  const ws = new Date(); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7)); ws.setMinutes(ws.getMinutes() - ws.getTimezoneOffset())
+  const wk = ws.toISOString().slice(0, 10)
+  const min = logs.filter((l) => l.log_date >= wk).reduce((a, l) => a + Number(l.minutes), 0)
+  const g = parseInt(goal, 10) || 150
+  const saveGoal = () => { const n = Math.min(2000, Math.max(0, parseInt(goal, 10) || 0)); setGoal(String(n)); if (n !== c.cardio_goal_min) coach.setCardioGoal(c.id, n).then(() => { c.cardio_goal_min = n }) }
+  return (
+    <div className="bg-white border border-line rounded-[20px] p-5 flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <div className="font-semibold">Cardio da semana</div>
+        <label className="flex items-center gap-1 text-xs text-muted">meta
+          <input value={goal} onChange={(e) => setGoal(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={saveGoal} inputMode="numeric" aria-label="Meta semanal de cardio em minutos"
+            className="w-12 h-8 rounded-lg bg-cream text-center text-plum font-semibold outline-none focus:ring-2 focus:ring-rose" />min
+        </label>
+      </div>
+      <div className="h-3 rounded-full bg-cream overflow-hidden"><div className="h-full rounded-full bg-rose-deep transition-[width] duration-500" style={{ width: `${Math.min(100, (min / Math.max(g, 1)) * 100)}%` }} /></div>
+      <div className="text-sm text-plum-3 tabular-nums">{Math.round(min)} de {g} min</div>
+      {logs.slice(0, 4).map((l) => (
+        <div key={l.id} className="flex justify-between text-sm border-t border-line pt-2">
+          <span>{KIND_PT[l.kind] || l.kind}</span>
+          <span className="text-muted tabular-nums">{Number(l.minutes).toLocaleString('pt-BR')} min{l.distance_km ? ` · ${Number(l.distance_km).toLocaleString('pt-BR')} km` : ''}{l.rpe ? ` · esforço ${l.rpe}` : ''}</span>
+        </div>
+      ))}
+      {logs.length === 0 && <p className="text-sm text-muted">Nenhum cardio registrado ainda.</p>}
+    </div>
   )
 }

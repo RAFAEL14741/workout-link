@@ -6,16 +6,17 @@ import { createClient } from '@supabase/supabase-js'
 const URL = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_KEY
 export const supabase = URL && KEY ? createClient(URL, KEY) : null
-export const DEMO = !supabase
+// /w/demo and ?demo always run the local sample, even when Supabase is connected
+export const DEMO = !supabase || /\/w\/demo(\/|$|\?)|[?&]demo\b/.test(typeof location !== 'undefined' ? location.href : '')
 
 const today = () => new Date().toISOString().slice(0, 10)
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)
 const by = (k) => (a, b) => a[k] - b[k]
 
 // ---------------- demo store ----------------
-const DKEY = 'workout-link-demo-v2-pt'
+const DKEY = 'workout-link-demo-v3'
 function seed() {
-  const c = { id: 'c1', name: 'Mariana', slug: 'demo', created_at: new Date().toISOString() }
+  const c = { id: 'c1', name: 'Mariana', slug: 'demo', cardio_goal_min: 150, created_at: new Date().toISOString() }
   const days = [
     { id: 'd1', client_id: 'c1', title: 'Treino A · Pernas', position: 0 },
     { id: 'd2', client_id: 'c1', title: 'Treino B · Superiores', position: 1 },
@@ -35,7 +36,14 @@ function seed() {
   const set_logs = [40, 42.5, 45, 45, 47.5].flatMap((kg, i) =>
     [1, 2].map((s) => ({ id: uid(), client_id: 'c1', exercise_id: 'e1', set_no: s, kg, done: true, log_date: past((5 - i) * 3), updated_at: past((5 - i) * 3) + 'T07:10:00Z' })))
   const client_notes = [{ id: 'n1', client_id: 'c1', day_id: 'd1', body: 'Senti o joelho no afundo, fiz com menos peso.', created_at: past(3) + 'T07:40:00Z' }]
-  return { clients: [c], days, exercises, set_logs, client_notes }
+  const cardio_logs = [
+    { id: uid(), client_id: 'c1', log_date: past(1), kind: 'corrida', minutes: 28, distance_km: 4.2, calories: 290, avg_hr: 152, rpe: 7, note: '' },
+    { id: uid(), client_id: 'c1', log_date: past(3), kind: 'bike', minutes: 35, distance_km: 12, calories: 260, avg_hr: 138, rpe: 5, note: '' },
+    { id: uid(), client_id: 'c1', log_date: past(6), kind: 'caminhada', minutes: 45, distance_km: 4.5, calories: 190, avg_hr: null, rpe: 3, note: '' },
+    { id: uid(), client_id: 'c1', log_date: past(9), kind: 'esteira', minutes: 25, distance_km: 3.4, calories: 230, avg_hr: 148, rpe: 6, note: '' },
+    { id: uid(), client_id: 'c1', log_date: past(13), kind: 'corrida', minutes: 30, distance_km: 4.3, calories: 300, avg_hr: 155, rpe: 7, note: '' },
+  ]
+  return { clients: [c], days, exercises, set_logs, client_notes, cardio_logs }
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || seed() } catch { return seed() } }
 const save = (s) => { try { localStorage.setItem(DKEY, JSON.stringify(s)) } catch { /* private mode */ } }
@@ -97,6 +105,15 @@ export const coach = {
     if (DEMO) return demo((s) => { s.exercises = s.exercises.filter((e) => e.id !== id) })
     must(await supabase.from('exercises').delete().eq('id', id))
   },
+  async getCardio(clientId) {
+    if (DEMO) return demo((s) => (s.cardio_logs || []).filter((l) => l.client_id === clientId).sort((a, b) => b.log_date.localeCompare(a.log_date)))
+    const since = new Date(); since.setDate(since.getDate() - 60)
+    return must(await supabase.from('cardio_logs').select('*').eq('client_id', clientId).gte('log_date', since.toISOString().slice(0, 10)).order('log_date', { ascending: false }))
+  },
+  async setCardioGoal(clientId, min) {
+    if (DEMO) return demo((s) => { s.clients.find((c) => c.id === clientId).cardio_goal_min = min })
+    must(await supabase.from('clients').update({ cardio_goal_min: min }).eq('id', clientId))
+  },
   async getActivity(clientId) {
     if (DEMO) return demo((s) => ({
       logs: s.set_logs.filter((l) => l.client_id === clientId),
@@ -129,6 +146,29 @@ export const client = {
       Object.assign(l, { kg, done, updated_at: new Date().toISOString() })
     })
     must(await supabase.rpc('log_set', { p_slug: slug, p_exercise: exerciseId, p_set: setNo, p_kg: kg, p_done: done }))
+  },
+  async getProgress(slug) {
+    if (DEMO) return demo((s) => {
+      const c = s.clients.find((x) => x.slug === slug); if (!c) return null
+      const ex = Object.fromEntries(s.exercises.map((e) => [e.id, e]))
+      return {
+        cardio_goal_min: c.cardio_goal_min ?? 150,
+        cardio: (s.cardio_logs || []).filter((l) => l.client_id === c.id).sort((a, b) => b.log_date.localeCompare(a.log_date)),
+        sets: s.set_logs.filter((l) => l.client_id === c.id && ex[l.exercise_id]).map((l) => ({ ...l, name: ex[l.exercise_id].name, reps: ex[l.exercise_id].reps })).sort((a, b) => a.log_date.localeCompare(b.log_date)),
+      }
+    })
+    return must(await supabase.rpc('get_progress', { p_slug: slug }))
+  },
+  async logCardio(slug, r) {
+    if (DEMO) return demo((s) => {
+      const c = s.clients.find((x) => x.slug === slug); s.cardio_logs = s.cardio_logs || []
+      const row = { id: uid(), client_id: c.id, log_date: today(), note: '', ...r }; s.cardio_logs.push(row); return row.id
+    })
+    return must(await supabase.rpc('log_cardio', { p_slug: slug, p_kind: r.kind, p_minutes: r.minutes, p_km: r.distance_km ?? null, p_kcal: r.calories ?? null, p_hr: r.avg_hr ?? null, p_rpe: r.rpe ?? null, p_note: r.note || '' }))
+  },
+  async deleteCardio(slug, id) {
+    if (DEMO) return demo((s) => { s.cardio_logs = (s.cardio_logs || []).filter((l) => l.id !== id) })
+    must(await supabase.rpc('delete_cardio', { p_slug: slug, p_id: id }))
   },
   async addNote(slug, dayId, body) {
     if (DEMO) return demo((s) => {

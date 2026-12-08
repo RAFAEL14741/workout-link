@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import { client, videoSource } from '../lib/api.js'
 import { Icon, Logo, BRAND, STR } from '../components/ui.jsx'
+import { TabBar, CardioTab, ProgressTab, L } from './ClientTabs.jsx'
+import { Trophy } from '@phosphor-icons/react'
 
 const IOS = [0.32, 0.72, 0, 1]
 const SPRING = { type: 'spring', stiffness: 520, damping: 34 }
@@ -33,6 +35,12 @@ export default function ClientPage() {
   const [err, setErr] = useState('')
   const [rest, setRest] = useState(null) // { name, total, endsAt }
   const [compact, setCompact] = useState(false)
+  const [tab, setTab] = useState(0)
+  const [prog, setProg] = useState(null)
+  const [pr, setPr] = useState(null)
+  const loadProg = useCallback(() => client.getProgress(slug).then(setProg).catch(() => {}), [slug])
+  useEffect(() => { loadProg() }, [loadProg])
+  useEffect(() => { if (!pr) return; const id = setTimeout(() => setPr(null), 2600); return () => clearTimeout(id) }, [pr])
 
   const fetchPlan = useCallback(async (first) => {
     try {
@@ -79,6 +87,18 @@ export default function ClientPage() {
     return { done, total, kg, exDone, pct: total ? done / total : 0 }
   }, [exs, logs])
 
+  const hist = useMemo(() => {
+    const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset()); const t0 = today.toISOString().slice(0, 10)
+    const h = {}
+    for (const x of prog?.sets || []) {
+      const kg = Number(x.kg); if (!kg || x.log_date >= t0) continue
+      const r = h[x.exercise_id] ||= { best: 0, lastDate: '', last: 0 }
+      r.best = Math.max(r.best, kg)
+      if (x.log_date > r.lastDate) { r.lastDate = x.log_date; r.last = kg } else if (x.log_date === r.lastDate) r.last = Math.max(r.last, kg)
+    }
+    return h
+  }, [prog])
+
   const persist = async (exId, setNo, next) => {
     try { await client.logSet(slug, exId, setNo, toNum(next.kg), !!next.done); setErr('') }
     catch { setErr(t.offline) }
@@ -95,6 +115,8 @@ export default function ClientPage() {
     persist(e.id, s, next)
     tap(next.done ? 12 : 6)
     if (next.done) {
+      const best = hist[e.id]?.best || 0; const k = toNum(kg)
+      if (best && k && k > best) { setPr({ name: e.name, kg: k }); tap(40) }
       const lastSetOfAll = stats.done + 1 >= stats.total
       if (!lastSetOfAll) { const total = parseRest(e.rest); setRest({ name: e.name, total, endsAt: Date.now() + total * 1000 }) }
       else setRest(null)
@@ -102,7 +124,7 @@ export default function ClientPage() {
   }
 
   const finish = async () => {
-    try { if (note.trim()) await client.addNote(slug, day?.id, note.trim()); setNote(''); setRest(null); setFinished(true); setErr(''); tap(30); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+    try { if (note.trim()) await client.addNote(slug, day?.id, note.trim()); setNote(''); setRest(null); setFinished(true); setErr(''); tap(30); window.scrollTo({ top: 0, behavior: 'smooth' }); loadProg() }
     catch { setErr(t.offline) }
   }
 
@@ -144,23 +166,23 @@ export default function ClientPage() {
           </div>
           <div className="mt-6 flex items-end justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-[15px] text-mist">{t.hi(first)}</div>
+              <div className="text-[15px] text-mist">{tab === 0 ? t.hi(first) : first}</div>
               <AnimatePresence mode="wait">
-                <motion.h1 key={day?.id || 'x'} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: IOS }}
-                  className="font-serif text-[38px] leading-[1.05] tracking-tight mt-1">{day?.title || '—'}</motion.h1>
+                <motion.h1 key={tab + (day?.id || 'x')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: IOS }}
+                  className="font-serif text-[38px] leading-[1.05] tracking-tight mt-1">{tab === 0 ? (day?.title || '—') : L[lang].tabs[tab]}</motion.h1>
               </AnimatePresence>
             </div>
-            <div className="relative shrink-0" role="img" aria-label={`${t.ringLabel}: ${stats.done} ${t.of} ${stats.total}`}>
+            {tab === 0 && <div className="relative shrink-0" role="img" aria-label={`${t.ringLabel}: ${stats.done} ${t.of} ${stats.total}`}>
               <Ring pct={stats.pct} size={84} stroke={10} dark />
               <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
                 <span className="text-[22px] font-semibold tabular-nums">{Math.round(stats.pct * 100)}<span className="text-xs">%</span></span>
               </div>
-            </div>
+            </div>}
           </div>
-          <div className="mt-3 text-[13px] text-[#E3D3DE]">{t.setsDone(stats.done, stats.total)}</div>
+          {tab === 0 && <div className="mt-3 text-[13px] text-[#E3D3DE]">{t.setsDone(stats.done, stats.total)}</div>}
         </header>
 
-        {days.length > 1 && !finished && (
+        {tab === 0 && days.length > 1 && !finished && (
           <div className="px-5 pt-5">
             <div role="tablist" className="flex bg-[#EADDE2] rounded-[11px] p-[3px]">
               {days.map((d, i) => (
@@ -174,14 +196,16 @@ export default function ClientPage() {
           </div>
         )}
 
-        <AnimatePresence mode="wait" initial={false}>
+        {tab === 1 && <CardioTab slug={slug} lang={lang} prog={prog} onLog={async (r) => { await client.logCardio(slug, r); await loadProg() }} onDelete={async (id) => { await client.deleteCardio(slug, id); loadProg() }} />}
+        {tab === 2 && <ProgressTab lang={lang} prog={prog} />}
+        {tab === 0 && <AnimatePresence mode="wait" initial={false}>
           {finished ? (
             <Celebrate key="done" t={t} stats={stats} onBack={() => setFinished(false)} />
           ) : (
             <motion.main key={day?.id || 'none'} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.32, ease: IOS }}
               className="px-5 pt-5 flex flex-col gap-4">
               {exs.length === 0 && <p className="text-muted text-[15px] py-10 text-center">{t.empty}</p>}
-              {exs.map((e, i) => <ExerciseCard key={e.id} e={e} idx={i} logs={logs} t={t} onToggle={toggle} onKg={setKg} onPersist={persist} onDemo={() => { tap(); setDemo(e) }} />)}
+              {exs.map((e, i) => <ExerciseCard key={e.id} e={e} idx={i} logs={logs} t={t} h={hist[e.id]} lang={lang} onToggle={toggle} onKg={setKg} onPersist={persist} onDemo={() => { tap(); setDemo(e) }} />)}
 
               {exs.length > 0 && (
                 <>
@@ -200,8 +224,19 @@ export default function ClientPage() {
               {err && <p role="alert" className="text-sm text-rose-deep text-center">{err}</p>}
             </motion.main>
           )}
-        </AnimatePresence>
+        </AnimatePresence>}
       </div>
+
+      <TabBar tab={tab} setTab={setTab} lang={lang} />
+      <AnimatePresence>
+        {pr && (
+          <motion.div role="status" initial={{ y: -80, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -80, opacity: 0 }} transition={SOFT}
+            className="fixed z-50 top-[max(12px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black text-white rounded-full pl-2 pr-5 py-2 shadow-[0_14px_34px_rgba(42,26,43,.35)]">
+            <span className="w-10 h-10 rounded-full bg-rose text-plum flex items-center justify-center"><Trophy size={22} weight="fill" /></span>
+            <span><span className="block text-[15px] font-semibold">{lang === 'pt' ? 'Novo recorde!' : 'New record!'}</span><span className="block text-[12px] text-white/70">{pr.name} · {fmtKg(pr.kg)} kg</span></span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>{rest && <RestIsland key="rest" rest={rest} t={t} onAdd={() => setRest((r) => ({ ...r, total: r.total + 15, endsAt: r.endsAt + 15000 }))} onClose={() => setRest(null)} />}</AnimatePresence>
       <AnimatePresence>{demo && <DemoSheet key="sheet" e={demo} t={t} onClose={() => setDemo(null)} />}</AnimatePresence>
@@ -220,7 +255,7 @@ function Ring({ pct, size, stroke, dark }) {
   )
 }
 
-function ExerciseCard({ e, idx, logs, t, onToggle, onKg, onPersist, onDemo }) {
+function ExerciseCard({ e, idx, logs, t, h, lang, onToggle, onKg, onPersist, onDemo }) {
   const vs = videoSource(e.video_url)
   const sets = Array.from({ length: e.sets }, (_, k) => k + 1)
   const done = sets.filter((s) => logs[`${e.id}-${s}`]?.done).length
@@ -241,6 +276,7 @@ function ExerciseCard({ e, idx, logs, t, onToggle, onKg, onPersist, onDemo }) {
           <div className="text-[13px] text-muted tabular-nums">{idx + 1}</div>
           <h3 className="font-semibold text-[17px] leading-snug">{e.name}</h3>
           <div className="text-[13px] text-muted">{e.sets} × {e.reps} · {t.rest.toLowerCase()} {e.rest}</div>
+          {h?.best > 0 && <div className="text-[12px] text-rose-deep font-medium mt-0.5 tabular-nums">{L[lang].last} {fmtKg(h.last)} kg{h.best > h.last ? ` · ${L[lang].best} ${fmtKg(h.best)} kg` : ` · ${L[lang].best.toLowerCase()}`}</div>}
         </button>
         <AnimatePresence mode="wait" initial={false}>
           {complete ? (
@@ -326,7 +362,7 @@ function RestIsland({ rest, t, onAdd, onClose }) {
 
   return (
     <motion.div role="timer" aria-live="polite" initial={{ y: 120, scale: 0.9, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 120, scale: 0.9, opacity: 0 }} transition={SOFT}
-      className="fixed z-40 left-1/2 -translate-x-1/2 bottom-[max(16px,env(safe-area-inset-bottom))] w-[calc(100%-32px)] max-w-[420px]">
+      className="fixed z-40 left-1/2 -translate-x-1/2 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[calc(100%-32px)] max-w-[420px]">
       <motion.div layout transition={SOFT} onClick={() => setExpanded((x) => !x)}
         className="bg-black text-white rounded-[28px] shadow-[0_18px_40px_rgba(42,26,43,.35)] px-4 py-3 cursor-pointer">
         <motion.div layout="position" className="flex items-center gap-3">
