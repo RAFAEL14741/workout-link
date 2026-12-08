@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --color-cream: #FBF5F2;
+  --color-plum: #2A1A2B;
+  --color-plum-2: #3D2A3E;
+  --color-plum-3: #4A3848;
+  --color-rose: #F7A8BD;
+  --color-rose-deep: #A3284F;
+  --color-blush: #FCE4EA;
+  --color-muted: #7A6474;
+  --color-mist: #CDB9C8;
+  --color-line: #EEDDE2;
+  --color-line-2: #DCC3CC;
+  --color-shell: #FFFAFB;
+}
+
+/* Base styles MUST live in @layer base: unlayered CSS beats every Tailwind utility (text-*, bg-*) */
+@layer base {
+  html, body, #root { min-height: 100%; }
+  body { margin: 0; background: var(--color-cream); color: var(--color-plum); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  input, textarea, button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-rose-deep); outline-offset: 2px; }
+}

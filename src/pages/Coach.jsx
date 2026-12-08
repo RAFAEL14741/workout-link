@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { coach, supabase, DEMO, videoSource } from '../lib/api.js'
+import { Icon, Logo, BRAND } from '../components/ui.jsx'
+
+export default function Coach() {
+  const [session, setSession] = useState(DEMO ? 'demo' : undefined)
+  useEffect(() => {
+    if (DEMO) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => subscription.unsubscribe()
+  }, [])
+  if (session === undefined) return null
+  if (!session) return <Login />
+  return <Dashboard />
+}
+
+function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) setErr('Wrong email or password.')
+    setBusy(false)
+  }
+  return (
+    <div className="min-h-dvh flex items-center justify-center p-6 bg-plum">
+      <form onSubmit={submit} className="w-full max-w-sm bg-cream rounded-3xl p-7 flex flex-col gap-4">
+        <div className="flex items-center gap-3"><Logo size={44} dark={false} /><span className="font-serif text-xl font-semibold">{BRAND.name}</span></div>
+        <h1 className="font-serif text-3xl">Coach login</h1>
+        <label className="flex flex-col gap-1 text-sm font-medium">Email
+          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 rounded-xl border border-line bg-white px-3 font-normal outline-none focus:border-rose" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium">Password
+          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 rounded-xl border border-line bg-white px-3 font-normal outline-none focus:border-rose" />
+        </label>
+        {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
+        <button disabled={busy} className="h-12 rounded-xl bg-plum text-cream font-semibold disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+    </div>
+  )
+}
+
+function Dashboard() {
+  const [clients, setClients] = useState([])
+  const [sel, setSel] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [err, setErr] = useState('')
+
+  const loadClients = useCallback(async () => {
+    try { const cs = await coach.listClients(); setClients(cs); setSel((s) => s && cs.find((c) => c.id === s) ? s : cs[0]?.id ?? null) }
+    catch (e) { setErr(e.message) }
+  }, [])
+  useEffect(() => { loadClients() }, [loadClients])
+
+  const add = async (e) => {
+    e.preventDefault(); const n = newName.trim(); if (!n) return
+    try { const c = await coach.addClient(n); setNewName(''); setAdding(false); await loadClients(); setSel(c.id) }
+    catch (e2) { setErr(e2.message) }
+  }
+
+  const current = clients.find((c) => c.id === sel)
+
+  return (
+    <div className="min-h-dvh flex flex-wrap">
+      <aside className="flex-[1_1_260px] lg:max-w-[300px] bg-plum text-cream px-5 py-7 flex flex-col gap-7">
+        <div className="flex items-center gap-3">
+          <Logo size={44} />
+          <div>
+            <div className="font-serif font-bold text-lg">{BRAND.name}</div>
+            <div className="text-xs text-mist">Personal training</div>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="text-[11px] tracking-[.08em] uppercase text-mist">Clients</div>
+          {clients.map((c) => (
+            <button key={c.id} onClick={() => setSel(c.id)}
+              className={`flex items-center gap-3 p-3 rounded-xl text-left ${c.id === sel ? 'bg-plum-2' : 'hover:bg-plum-2/60'}`}>
+              <span className="w-9 h-9 rounded-full bg-rose text-plum flex items-center justify-center font-semibold text-sm shrink-0">{c.name.charAt(0).toUpperCase()}</span>
+              <span className="flex-1 font-semibold text-sm truncate">{c.name}</span>
+            </button>
+          ))}
+          {adding ? (
+            <form onSubmit={add} className="flex gap-2">
+              <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Client name" aria-label="Client name"
+                className="flex-1 min-w-0 h-11 rounded-xl bg-plum-2 px-3 outline-none placeholder:text-mist" />
+              <button className="h-11 px-4 rounded-xl bg-rose text-plum font-semibold text-sm">Add</button>
+            </form>
+          ) : (
+            <button onClick={() => setAdding(true)} className="flex items-center gap-2.5 p-3 rounded-xl border border-dashed border-plum-3 text-[#E3D3DE] text-sm">
+              <Icon.plus /> Add client
+            </button>
+          )}
+        </div>
+        <p className="mt-auto text-xs text-mist leading-relaxed">Changes save by themselves. Clients always see the newest version on their link.{DEMO && ' (Demo mode: saved in this browser only.)'}</p>
+        {!DEMO && <button onClick={() => supabase.auth.signOut()} className="text-left text-xs text-mist underline">Sign out</button>}
+      </aside>
+
+      <main className="flex-[999_1_560px] min-w-0 px-5 py-8 sm:px-10 flex flex-col gap-6">
+        {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
+        {current ? <ClientPlan key={current.id} c={current} onChanged={loadClients} /> :
+          <div className="text-muted py-20 text-center">Add your first client to start.</div>}
+      </main>
+    </div>
+  )
+}
+
+function ClientPlan({ c, onChanged }) {
+  const [days, setDays] = useState(null)
+  const [dayId, setDayId] = useState(null)
+  const [copied, setCopied] = useState(false)
+  const [err, setErr] = useState('')
+  const link = `${window.location.origin}${import.meta.env.BASE_URL}w/${c.slug}`
+
+  const load = useCallback(async () => {
+    try { const ds = await coach.getDays(c.id); setDays(ds); setDayId((d) => ds.find((x) => x.id === d) ? d : ds[0]?.id ?? null) }
+    catch (e) { setErr(e.message) }
+  }, [c.id])
+  useEffect(() => { load() }, [load])
+
+  const day = days?.find((d) => d.id === dayId)
+  const run = async (fn) => { try { await fn(); await load() } catch (e) { setErr(e.message) } }
+
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* ignore */ } }
+  const wa = `https://wa.me/?text=${encodeURIComponent(`Oi ${c.name.split(' ')[0]}! Aqui está seu treino 💪 Salve esse link, ele sempre mostra o treino atualizado:\n${link}`)}`
+
+  const addDay = () => run(() => coach.addDay(c.id, `Day ${String.fromCharCode(65 + (days?.length || 0))}`, days?.length || 0))
+  const renameDay = () => { const n = window.prompt('Day name', day.title); if (n?.trim()) run(() => coach.updateDay(day.id, { title: n.trim() })) }
+  const delDay = () => { if (window.confirm(`Delete "${day.title}" and its exercises?`)) run(() => coach.deleteDay(day.id)) }
+  const renameClient = () => { const n = window.prompt('Client name', c.name); if (n?.trim()) coach.renameClient(c.id, n.trim()).then(onChanged) }
+  const delClient = () => { if (window.confirm(`Delete ${c.name}? Their link will stop working.`)) coach.deleteClient(c.id).then(onChanged) }
+
+  const move = (i, dir) => run(async () => {
+    const ex = [...day.exercises]; const j = i + dir; if (j < 0 || j >= ex.length) return
+    ;[ex[i], ex[j]] = [ex[j], ex[i]]
+    await Promise.all(ex.map((e, k) => e.position !== k ? coach.updateExercise(e.id, { position: k }) : null))
+  })
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-[13px] text-muted">Client plan</div>
+          <h1 className="font-serif text-[40px] leading-tight tracking-tight mt-1">
+            <button onClick={renameClient} title="Rename" className="text-left">{c.name}</button>
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5 bg-white border border-line rounded-xl pl-3.5 pr-1.5 h-12 min-w-0">
+            <span className="text-[13px] text-muted truncate max-w-[220px]">{link.replace(/^https?:\/\//, '')}</span>
+            <button onClick={copy} className="px-3 py-2 rounded-lg bg-cream text-[13px] font-semibold">{copied ? 'Copied!' : 'Copy'}</button>
+          </div>
+          <a href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-2 h-12 px-4.5 rounded-xl bg-plum text-cream font-semibold text-sm"><Icon.whatsapp /> Send on WhatsApp</a>
+          <a href={link} target="_blank" rel="noreferrer" className="flex items-center h-12 px-4 rounded-xl border border-line bg-white text-sm font-semibold">Preview</a>
+        </div>
+      </div>
+      {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
+
+      <div className="flex flex-wrap gap-6 items-start">
+        <section className="flex-[999_1_520px] min-w-0 bg-white rounded-[20px] border border-line p-4 sm:p-6 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5 bg-cream p-1 rounded-xl">
+              {(days || []).map((d) => (
+                <button key={d.id} onClick={() => setDayId(d.id)}
+                  className={`px-4 min-h-10 rounded-[9px] text-sm ${d.id === dayId ? 'bg-plum text-cream font-semibold' : 'text-muted font-medium'}`}>{d.title}</button>
+              ))}
+              <button onClick={addDay} aria-label="Add day" className="px-3 min-h-10 text-muted"><Icon.plus /></button>
+            </div>
+            <span className="flex items-center gap-2 text-[13px] text-rose-deep bg-blush px-3 py-2 rounded-full">
+              <span className="w-2 h-2 rounded-full bg-[#E0567A]" />Live on their link
+            </span>
+          </div>
+
+          {day && (
+            <div className="flex gap-3 text-xs text-muted">
+              <button onClick={renameDay} className="underline">Rename day</button>
+              <button onClick={delDay} className="underline">Delete day</button>
+            </div>
+          )}
+
+          {day?.exercises.map((e, i) => (
+            <ExerciseRow key={e.id} e={e} first={i === 0} last={i === day.exercises.length - 1}
+              onSave={(patch) => run(() => coach.updateExercise(e.id, patch))}
+              onDelete={() => { if (window.confirm(`Remove ${e.name}?`)) run(() => coach.deleteExercise(e.id)) }}
+              onUp={() => move(i, -1)} onDown={() => move(i, 1)} />
+          ))}
+          {day && day.exercises.length === 0 && <p className="text-sm text-muted text-center py-6">No exercises yet.</p>}
+
+          {day && (
+            <button onClick={() => run(() => coach.addExercise(day.id, day.exercises.length))}
+              className="flex items-center justify-center gap-2 h-13 rounded-[14px] border-[1.5px] border-dashed border-line-2 text-plum-3 font-semibold text-sm">
+              <Icon.plus /> Add exercise
+            </button>
+          )}
+          {days && days.length === 0 && <button onClick={addDay} className="h-12 rounded-xl bg-plum text-cream font-semibold">Add first day</button>}
+        </section>
+
+        <Activity c={c} days={days || []} />
+      </div>
+
+      <button onClick={delClient} className="self-start text-xs text-muted underline">Delete client</button>
+    </>
+  )
+}
+
+function ExerciseRow({ e, first, last, onSave, onDelete, onUp, onDown }) {
+  const [v, setV] = useState(e)
+  const [open, setOpen] = useState(false)
+  useEffect(() => setV(e), [e])
+  const commit = (k) => {
+    let val = v[k]
+    if (k === 'sets') { val = Math.min(12, Math.max(1, parseInt(val, 10) || 1)); setV((x) => ({ ...x, sets: val })) }
+    if (val !== e[k]) onSave({ [k]: val })
+  }
+  const f = (k) => ({ value: v[k] ?? '', onChange: (ev) => setV((x) => ({ ...x, [k]: ev.target.value })), onBlur: () => commit(k) })
+  const vs = videoSource(v.video_url)
+  const inp = 'h-10 rounded-lg border border-transparent hover:border-line focus:border-rose bg-transparent px-2 outline-none min-w-0'
+  const setsReps = (
+    <label className="flex items-center text-sm text-muted shrink-0">
+      <input {...f('sets')} inputMode="numeric" aria-label="Sets" className={`${inp} w-10 text-center font-serif font-semibold text-base text-plum`} />×
+      <input {...f('reps')} aria-label="Reps" className={`${inp} w-14 text-center font-serif font-semibold text-base text-plum`} />
+    </label>
+  )
+
+  return (
+    <div className="rounded-[14px] bg-shell border border-[#F3E6EA] p-2.5 flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <div className="flex flex-col">
+          <button onClick={onUp} disabled={first} aria-label="Move up" className="text-[#B39AAA] disabled:opacity-30 p-0.5"><Icon.up /></button>
+          <button onClick={onDown} disabled={last} aria-label="Move down" className="text-[#B39AAA] disabled:opacity-30 p-0.5"><Icon.down /></button>
+        </div>
+        <input {...f('name')} aria-label="Exercise name" className={`${inp} flex-[2_1_120px] font-semibold text-[15px]`} />
+        <div className="hidden sm:flex items-center shrink-0">{setsReps}
+          <input {...f('rest')} aria-label="Rest" className={`${inp} w-16 text-sm text-plum-3`} />
+        </div>
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Video and notes"
+          className={`shrink-0 flex items-center gap-1.5 h-10 px-2.5 rounded-lg text-xs ${vs ? 'text-rose-deep bg-blush' : 'text-muted bg-cream'}`}>
+          <Icon.video /> <span className="hidden md:inline">{vs ? 'Video' : 'Add video'}</span>
+        </button>
+        <button onClick={onDelete} aria-label="Remove exercise" className="shrink-0 w-9 h-10 flex items-center justify-center text-muted hover:text-rose-deep"><Icon.trash /></button>
+      </div>
+      <div className="flex sm:hidden items-center gap-1 pl-7">{setsReps}
+        <span className="text-xs text-muted ml-2">rest</span>
+        <input {...f('rest')} aria-label="Rest" className={`${inp} w-16 text-sm text-plum-3`} />
+      </div>
+      <div className="flex items-center gap-2 pl-7">
+        <input {...f('note')} placeholder="Tip for the client (optional)" aria-label="Tip" className={`${inp} flex-1 text-[13px] text-muted`} />
+      </div>
+      {open && (
+        <div className="pl-7 flex flex-col gap-2">
+          <input {...f('video_url')} placeholder="Paste a YouTube / Shorts link (or .mp4 link)" aria-label="Demo video link"
+            className="h-10 rounded-lg border border-line focus:border-rose bg-white px-3 outline-none text-sm" />
+          <p className="text-xs text-muted">Tip: upload her demo as an <b>unlisted</b> YouTube Short and paste the link here.</p>
+          {vs?.thumb && <img src={vs.thumb} alt="Video preview" className="w-40 rounded-lg" />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Activity({ c, days }) {
+  const [act, setAct] = useState(null)
+  const allEx = useMemo(() => days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.title }))), [days])
+  const [exId, setExId] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    const go = () => coach.getActivity(c.id).then((a) => live && setAct(a)).catch(() => {})
+    go(); const id = setInterval(go, 30000)
+    return () => { live = false; clearInterval(id) }
+  }, [c.id])
+
+  const stats = useMemo(() => {
+    if (!act) return null
+    const done = act.logs.filter((l) => l.done)
+    const lastDate = done.map((l) => l.log_date).sort().pop()
+    const lastSets = done.filter((l) => l.log_date === lastDate)
+    const exName = (id) => allEx.find((e) => e.id === id)
+    const lastDay = lastSets[0] && exName(lastSets[0].exercise_id)?.day
+    // exercise with most weight logs → chart default
+    const counts = {}; for (const l of act.logs) if (l.kg != null) counts[l.exercise_id] = (counts[l.exercise_id] || 0) + 1
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
+    return { lastDate, lastSets: lastSets.length, lastDay, best }
+  }, [act, allEx])
+
+  const chartEx = exId || stats?.best || allEx[0]?.id
+  const series = useMemo(() => {
+    if (!act || !chartEx) return []
+    const m = {}
+    for (const l of act.logs) if (l.exercise_id === chartEx && l.kg != null) m[l.log_date] = Math.max(m[l.log_date] || 0, Number(l.kg))
+    return Object.entries(m).sort(([a], [b]) => a.localeCompare(b)).slice(-8)
+  }, [act, chartEx])
+  const max = Math.max(1, ...series.map(([, k]) => k))
+  const diff = series.length > 1 ? series[series.length - 1][1] - series[0][1] : 0
+
+  const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+
+  return (
+    <section className="flex-[1_1_300px] flex flex-col gap-4">
+      <div className="bg-plum text-cream rounded-[20px] p-5 flex flex-col gap-2">
+        <div className="text-xs tracking-[.06em] uppercase text-mist">Last workout</div>
+        {stats?.lastDate ? <>
+          <div className="font-serif text-[26px] font-bold leading-tight">{stats.lastDay || 'Workout'}</div>
+          <div className="text-[13px] text-[#E3D3DE]">{stats.lastSets} sets ticked · {fmt(stats.lastDate)}</div>
+        </> : <div className="text-sm text-[#E3D3DE]">No sets logged yet. Send them the link!</div>}
+      </div>
+
+      <div className="bg-white border border-line rounded-[20px] p-5 flex flex-col gap-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <select value={chartEx || ''} onChange={(e) => setExId(e.target.value)} aria-label="Exercise for weight chart"
+            className="font-semibold bg-transparent outline-none min-w-0 truncate">
+            {allEx.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+          {diff !== 0 && <span className="text-xs font-semibold text-rose-deep shrink-0">{diff > 0 ? '+' : ''}{diff} kg</span>}
+        </div>
+        {series.length ? (
+          <div className="flex items-end gap-2.5 h-28">
+            {series.map(([d, kg], i) => (
+              <div key={d} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5" title={`${fmt(d)}: ${kg} kg`}>
+                <div className={`w-full rounded-md ${i === series.length - 1 ? 'bg-plum' : 'bg-[#EBCFD8]'}`} style={{ height: `${(kg / max) * 85}%` }} />
+                <span className="text-[10px] text-muted">{kg}</span>
+              </div>
+            ))}
+          </div>
+        ) : <p className="text-sm text-muted">Weights show up here once they log them.</p>}
+      </div>
+
+      <div className="bg-white border border-line rounded-[20px] p-5 flex flex-col gap-3">
+        <div className="font-semibold">Notes from {c.name.split(' ')[0]}</div>
+        {act?.notes?.length ? act.notes.map((n) => (
+          <div key={n.id} className="flex flex-col gap-0.5">
+            <p className="text-sm text-plum-3 leading-relaxed">"{n.body}"</p>
+            <span className="text-xs text-muted">{fmt(n.created_at.slice(0, 10))}</span>
+          </div>
+        )) : <p className="text-sm text-muted">No notes yet.</p>}
+      </div>
+    </section>
+  )
+}
