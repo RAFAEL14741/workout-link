@@ -5,6 +5,7 @@ import { client, videoSource } from '../lib/api.js'
 import { Icon, Logo, BRAND, STR } from '../components/ui.jsx'
 import { TabBar, CardioTab, ProgressTab, L } from './ClientTabs.jsx'
 import { Trophy } from '@phosphor-icons/react'
+import { useClientManifest, SyncChip, InstallCard } from '../components/AppMode.jsx'
 
 const IOS = [0.32, 0.72, 0, 1]
 const SPRING = { type: 'spring', stiffness: 520, damping: 34 }
@@ -55,6 +56,7 @@ export default function ClientPage() {
   }, [slug])
 
   useEffect(() => { fetchPlan(true) }, [fetchPlan])
+  useClientManifest(plan?.name)
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') fetchPlan(false) }
     document.addEventListener('visibilitychange', onVis)
@@ -142,7 +144,7 @@ export default function ClientPage() {
             className="fixed top-0 inset-x-0 z-30 backdrop-blur-xl bg-ground/80 border-b border-line/70">
             <div className="mx-auto max-w-[480px] h-14 px-5 flex items-center justify-between">
               <span className="font-semibold text-[17px] truncate">{day?.title}</span>
-              <span className="flex items-center gap-2 text-[13px] text-muted tabular-nums"><Ring pct={stats.pct} size={26} stroke={4} />{stats.done}/{stats.total}</span>
+              <span className="flex items-center gap-2 text-[13px] text-muted tabular-nums"><SyncChip lang={lang} mini /><Ring pct={stats.pct} size={26} stroke={4} />{stats.done}/{stats.total}</span>
             </div>
           </motion.div>
         )}
@@ -179,7 +181,10 @@ export default function ClientPage() {
               </div>
             </div>}
           </div>
-          {tab === 0 && <div className="mt-3 text-[13px] text-[#E3D3DE]">{t.setsDone(stats.done, stats.total)}</div>}
+          <div className="mt-3 min-h-7 flex items-center justify-between gap-2 flex-wrap">
+            {tab === 0 && <span className="text-[13px] text-[#E3D3DE]">{t.setsDone(stats.done, stats.total)}</span>}
+            <SyncChip lang={lang} onSynced={loadProg} />
+          </div>
         </header>
 
         {tab === 0 && days.length > 1 && !finished && (
@@ -198,9 +203,10 @@ export default function ClientPage() {
 
         {tab === 1 && <CardioTab slug={slug} lang={lang} prog={prog} onLog={async (r) => { await client.logCardio(slug, r); await loadProg() }} onDelete={async (id) => { await client.deleteCardio(slug, id); loadProg() }} />}
         {tab === 2 && <ProgressTab lang={lang} prog={prog} />}
+        {tab === 2 && <InstallCard lang={lang} className="mx-5 mt-4" />}
         {tab === 0 && <AnimatePresence mode="wait" initial={false}>
           {finished ? (
-            <Celebrate key="done" t={t} stats={stats} onBack={() => setFinished(false)} />
+            <motion.div key="done"><Celebrate t={t} stats={stats} onBack={() => setFinished(false)} /><InstallCard lang={lang} className="mx-5 mt-4" /></motion.div>
           ) : (
             <motion.main key={day?.id || 'none'} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.32, ease: IOS }}
               className="px-5 pt-5 flex flex-col gap-4">

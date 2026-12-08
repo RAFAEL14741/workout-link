@@ -5,11 +5,15 @@ import { createClient } from '@supabase/supabase-js'
 
 const URL = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_KEY
-export const supabase = URL && KEY ? createClient(URL, KEY) : null
+// 10 s cap per request: on one-bar gym signal a request can hang forever; then it waits in the outbox instead
+const capped = (u, o = {}) => fetch(u, { ...o, signal: o.signal || (AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined) })
+export const supabase = URL && KEY ? createClient(URL, KEY, { global: { fetch: capped } }) : null
 // /w/demo and ?demo always run the local sample, even when Supabase is connected
 export const DEMO = !supabase || /\/w\/demo(\/|$|\?)|[?&]demo\b/.test(typeof location !== 'undefined' ? location.href : '')
 
-const today = () => new Date().toISOString().slice(0, 10)
+// Phone's LOCAL date (toISOString is UTC: after 7 pm in Philly it says tomorrow)
+export const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
+const newId = () => crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16))
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)
 const by = (k) => (a, b) => a[k] - b[k]
 
@@ -127,6 +131,56 @@ export const coach = {
 }
 
 // ---------------- client link side (no login) ----------------
+// Offline-first: every client write goes into an OUTBOX saved on the phone, then syncs.
+// Bad gym signal never loses a set; it syncs when the connection comes back.
+// Reads (plan, progress) are cached per link so the page still opens with no signal.
+const OBX = 'wl-outbox-v1'
+const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
+const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private mode / full */ } }
+const obx = () => rd(OBX, [])
+// Network problem (retry later) vs a real server "no" (drop it, retrying won't help)
+const isNet = (e) => (typeof navigator !== 'undefined' && navigator.onLine === false) || !e?.code || /fetch|network|load failed|abort|time/i.test(e?.message || '')
+const listeners = new Set()
+let syncing = false, lastOk = 0
+const status = () => ({ pending: obx().length, online: typeof navigator === 'undefined' || navigator.onLine !== false, syncing, lastOk })
+const emit = () => { const s = status(); listeners.forEach((f) => f(s)) }
+export function onSync(fn) { listeners.add(fn); fn(status()); return () => listeners.delete(fn) }
+
+function enqueue(op) {
+  const q = obx()
+  // A newer tick of the same set replaces the older one (same spot in line)
+  const i = op.k === 'set' ? q.findIndex((x) => x.k === 'set' && x.slug === op.slug && x.ex === op.ex && x.set === op.set && x.date === op.date) : -1
+  if (i >= 0) q[i] = op; else q.push(op)
+  wr(OBX, q); emit()
+}
+const RPC = {
+  set: (o) => supabase.rpc('log_set', { p_slug: o.slug, p_exercise: o.ex, p_set: o.set, p_kg: o.kg, p_done: o.done, p_date: o.date }),
+  note: (o) => supabase.rpc('add_note', { p_slug: o.slug, p_day: o.day, p_body: o.body, p_id: o.id }),
+  cardio: (o) => supabase.rpc('log_cardio', { p_slug: o.slug, p_kind: o.r.kind, p_minutes: o.r.minutes, p_km: o.r.distance_km ?? null, p_kcal: o.r.calories ?? null, p_hr: o.r.avg_hr ?? null, p_rpe: o.r.rpe ?? null, p_note: o.r.note || '', p_date: o.date, p_id: o.id }),
+  delcardio: (o) => supabase.rpc('delete_cardio', { p_slug: o.slug, p_id: o.id }),
+}
+export async function flush() {
+  if (DEMO || syncing) return
+  syncing = true; emit()
+  try {
+    for (let q = obx(); q.length; q = obx()) {
+      const op = q[0]
+      try { must(await RPC[op.k](op)) }
+      catch (e) { if (isNet(e)) break; console.warn('dropped', op.k, e?.message) }
+      wr(OBX, obx().filter((x) => x.qid !== op.qid)); lastOk = Date.now(); emit()
+    }
+  } finally { syncing = false; emit() }
+}
+const write = (op) => { enqueue({ qid: newId(), ...op }); return DEMO ? Promise.resolve() : flush() }
+if (typeof window !== 'undefined' && !DEMO) {
+  window.addEventListener('online', () => { emit(); flush() })
+  window.addEventListener('offline', emit)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && flush())
+  setInterval(() => obx().length && flush(), 20000)
+}
+// What the server hasn't seen yet, folded into a read so the screen matches what she did
+const pendingFor = (slug) => obx().filter((o) => o.slug === slug)
+
 export const client = {
   async getPlan(slug) {
     if (DEMO) return demo((s) => {
@@ -136,16 +190,26 @@ export const client = {
       const logs = s.set_logs.filter((l) => l.client_id === c.id && l.log_date === today())
       return { name: c.name, days, logs }
     })
-    return must(await supabase.rpc('get_plan', { p_slug: slug }))
+    const key = `wl-plan-${slug}`, d = today()
+    let plan
+    try { plan = must(await supabase.rpc('get_plan', { p_slug: slug, p_date: d })); if (plan) wr(key, { plan, date: d }) }
+    catch (e) {
+      const c = rd(key, null); if (!c || !isNet(e)) throw e
+      plan = { ...c.plan, logs: c.date === d ? c.plan.logs : [], offline: true }
+    }
+    if (!plan) return plan
+    const logs = new Map((plan.logs || []).map((l) => [`${l.exercise_id}-${l.set_no}`, l]))
+    for (const o of pendingFor(slug)) if (o.k === 'set' && o.date === d) logs.set(`${o.ex}-${o.set}`, { exercise_id: o.ex, set_no: o.set, kg: o.kg, done: o.done })
+    return { ...plan, logs: [...logs.values()] }
   },
-  async logSet(slug, exerciseId, setNo, kg, done) {
+  logSet(slug, exerciseId, setNo, kg, done) {
     if (DEMO) return demo((s) => {
       const c = s.clients.find((x) => x.slug === slug)
       let l = s.set_logs.find((x) => x.exercise_id === exerciseId && x.set_no === setNo && x.log_date === today())
       if (!l) { l = { id: uid(), client_id: c.id, exercise_id: exerciseId, set_no: setNo, log_date: today() }; s.set_logs.push(l) }
       Object.assign(l, { kg, done, updated_at: new Date().toISOString() })
     })
-    must(await supabase.rpc('log_set', { p_slug: slug, p_exercise: exerciseId, p_set: setNo, p_kg: kg, p_done: done }))
+    return write({ k: 'set', slug, ex: exerciseId, set: setNo, kg, done, date: today() })
   },
   async getProgress(slug) {
     if (DEMO) return demo((s) => {
@@ -157,25 +221,42 @@ export const client = {
         sets: s.set_logs.filter((l) => l.client_id === c.id && ex[l.exercise_id]).map((l) => ({ ...l, name: ex[l.exercise_id].name, reps: ex[l.exercise_id].reps })).sort((a, b) => a.log_date.localeCompare(b.log_date)),
       }
     })
-    return must(await supabase.rpc('get_progress', { p_slug: slug }))
+    const key = `wl-prog-${slug}`
+    let p
+    try { p = must(await supabase.rpc('get_progress', { p_slug: slug })); if (p) wr(key, p) }
+    catch (e) { p = rd(key, null); if (!p || !isNet(e)) throw e }
+    if (!p) return p
+    const pend = pendingFor(slug)
+    const gone = new Set(pend.filter((o) => o.k === 'delcardio').map((o) => o.id))
+    const have = new Set(p.cardio.map((l) => l.id))
+    const cardio = [...pend.filter((o) => o.k === 'cardio' && !have.has(o.id)).map((o) => ({ id: o.id, log_date: o.date, note: '', ...o.r, pending: true })), ...p.cardio]
+      .filter((l) => !gone.has(l.id)).sort((a, b) => b.log_date.localeCompare(a.log_date))
+    const exs = Object.fromEntries((rd(`wl-plan-${slug}`, null)?.plan?.days || []).flatMap((d) => d.exercises).map((e) => [e.id, e]))
+    const sets = new Map(p.sets.map((s) => [`${s.exercise_id}-${s.set_no}-${s.log_date}`, s]))
+    for (const o of pend) if (o.k === 'set' && exs[o.ex]) sets.set(`${o.ex}-${o.set}-${o.date}`, { exercise_id: o.ex, name: exs[o.ex].name, reps: exs[o.ex].reps, set_no: o.set, kg: o.kg, done: o.done, log_date: o.date })
+    return { ...p, cardio, sets: [...sets.values()].sort((a, b) => a.log_date.localeCompare(b.log_date)) }
   },
-  async logCardio(slug, r) {
+  logCardio(slug, r) {
     if (DEMO) return demo((s) => {
       const c = s.clients.find((x) => x.slug === slug); s.cardio_logs = s.cardio_logs || []
       const row = { id: uid(), client_id: c.id, log_date: today(), note: '', ...r }; s.cardio_logs.push(row); return row.id
     })
-    return must(await supabase.rpc('log_cardio', { p_slug: slug, p_kind: r.kind, p_minutes: r.minutes, p_km: r.distance_km ?? null, p_kcal: r.calories ?? null, p_hr: r.avg_hr ?? null, p_rpe: r.rpe ?? null, p_note: r.note || '' }))
+    const id = newId()
+    return write({ k: 'cardio', slug, r, date: today(), id }).then(() => id)
   },
-  async deleteCardio(slug, id) {
+  deleteCardio(slug, id) {
     if (DEMO) return demo((s) => { s.cardio_logs = (s.cardio_logs || []).filter((l) => l.id !== id) })
-    must(await supabase.rpc('delete_cardio', { p_slug: slug, p_id: id }))
+    // Never synced? Just pull it out of the outbox.
+    const q = obx(); const queued = q.find((o) => o.k === 'cardio' && o.id === id)
+    if (queued && !syncing) { wr(OBX, q.filter((o) => o !== queued)); emit(); return Promise.resolve() }
+    return write({ k: 'delcardio', slug, id })
   },
-  async addNote(slug, dayId, body) {
+  addNote(slug, dayId, body) {
     if (DEMO) return demo((s) => {
       const c = s.clients.find((x) => x.slug === slug)
       s.client_notes.push({ id: uid(), client_id: c.id, day_id: dayId, body, created_at: new Date().toISOString() })
     })
-    must(await supabase.rpc('add_note', { p_slug: slug, p_day: dayId, p_body: body }))
+    return write({ k: 'note', slug, day: dayId, body, id: newId() })
   },
 }
 

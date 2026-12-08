@@ -29,8 +29,11 @@ Paste into a fresh chat: "Continue Workout Link. Read HANDOFF.md in RAFAEL14741/
   - Tab bar
   - **Cardio** tab: weekly ring vs goal, 11 activity types, live stopwatch that survives reloads, save sheet with km/kcal/bpm/effort 1–10, pace, list
   - **Progress** tab: weekly streak, month stats, 5-week calendar, records, strength chart, cardio-per-week chart
+- `src/components/AppMode.jsx` (Dec 8, chat 2): per-client home-screen app (data-URL manifest, start_url = her link), SyncChip (header chip + compact-bar icon), InstallCard (Android install button / iPhone Share steps / in-app-browser tip). Shown on Progress tab + after "Finalizar".
+- `public/sw.js`: offline shell. Precaches index + every /assets file on install; navigations network-first (3.5 s cap) else cached shell; fonts/icons/YouTube thumbs stale-while-revalidate. Supabase data NOT cached here.
+- `src/lib/api.js` client side is OFFLINE-FIRST: every write goes to a localStorage outbox (`wl-outbox-v1`) and flushes in order (on online / visible / every 20 s). Plan + progress cached per slug; pending items are folded into reads. Requests capped at 10 s. Network error = keep and retry; real server error = drop.
 - `src/components/ui.jsx`: icons, Logo, BRAND (`VITE_COACH_NAME`, `public/logo.png`), STR (PT/EN).
-- `supabase/schema.sql` + `supabase/cardio_progress.sql`: both already applied as migrations `core_schema` and `cardio_progress`.
+- `supabase/schema.sql` + `supabase/cardio_progress.sql` + `supabase/offline_dates.sql`: applied as migrations `core_schema`, `cardio_progress`, `offline_dates`. offline_dates: RPCs take `p_date` (phone's local date, clamped to today-3..today+1) and cardio/notes take `p_id` (phone-made uuid, retry-safe).
 - Security model: RLS on every table, so the coach only sees her own clients. Clients never log in. They use slug-gated SECURITY DEFINER RPCs: get_plan, log_set, add_note, get_progress, log_cardio, delete_cardio. The Supabase advisor warns that these are public. That's intended.
 
 ## What this chat did (decisions + why)
@@ -45,12 +48,18 @@ Paste into a fresh chat: "Continue Workout Link. Read HANDOFF.md in RAFAEL14741/
 - GitHub Pages: the app runs under `/workout-link/`. Vite `base` comes from PAGES_BASE, BrowserRouter basename = BASE_URL, and the workflow copies index.html to 404.html for deep links.
 - The cloud sandbox can't reach github.io, supabase.co or Netlify upload. Verify with Claude in Chrome and Supabase MCP `execute_sql` instead.
 
+## Chat 2 (Dec 8): offline + Home Screen
+- Built: outbox, cached plan/progress, service worker, per-client manifest, icons (ring + check, brand-neutral: swap when her logo arrives), favicon (was still Vite's), sync chip, install card.
+- Bug found + fixed: server used UTC `current_date`, so sets after ~7 pm Philly / 9 pm Brazil saved as tomorrow. Also `today()` in api.js used UTC.
+- Bug found + fixed: first visit loads before the SW exists, so JS never got cached → blank page offline. SW now precaches assets on install.
+- Rejected: floating sync pill (covered the rest timer at the bottom, the greeting at the top) → moved into the header.
+- Test: Playwright fakes Supabase (route), cuts network, ticks 3 sets, reloads with no internet (still shows 3/6), restores → 3 log_set calls in order with local date. Scripts were in the cloud sandbox only.
+
 ## Status / next
 1. **Coach login (Rafael must do it once):** Supabase dashboard → project workout-link → Authentication → Users → Add user → his sister's email + password, tick "Auto Confirm User". Then she logs in at `/coach`, creates a client and sends the link.
 2. Test on a real iPhone inside WhatsApp (the in-app browser, the rest-timer sound, safe areas).
 3. Her logo (`public/logo.png`), name (`VITE_COACH_NAME` in the workflow env) and her demo videos.
 4. Ideas queue:
-   - Offline set saving + PWA "Add to Home Screen"
    - Instagram story share card after finishing
    - Exercise library
    - Plan templates
