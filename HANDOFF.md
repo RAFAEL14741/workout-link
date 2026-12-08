@@ -1,0 +1,66 @@
+# Workout Link — Handoff (Dec 8 2026)
+
+Paste into a fresh chat: "Continue Workout Link. Read HANDOFF.md in RAFAEL14741/workout-link first."
+
+## Role & setup
+- You are building **Workout Link** for Rafael's sister (personal trainer, Portuguese-speaking clients). One live link per client: she edits the plan, the client's link updates. Clients open it inside WhatsApp/Instagram. No app store.
+- Rafael: high-school founder, casual tone, short answers, honest. He wants Apple-level premium feel, real interactions, free tools only.
+- Repo: `RAFAEL14741/workout-link` (public). Stack: React 19 + Vite 8 + Tailwind v4 + `motion` (Framer Motion) + `@phosphor-icons/react` + Supabase.
+- Supabase project: `workout-link` (ref `lhvdwsyzqfkacftcnxqq`, us-east-1, free plan). The publishable key is in `.github/workflows/pages.yml` (safe in the browser).
+- Live test link (GitHub Pages, rebuilds on every push to main in about 1 min):
+  - Client (real): `https://rafael14741.github.io/workout-link/w/<slug>`
+  - Coach (real): `https://rafael14741.github.io/workout-link/coach`
+  - Demo (local sample data, no login): `/w/demo` and `/coach?demo`
+- Netlify project `workout-link-demo` exists but is EMPTY. The cloud sandbox can't reach Netlify's upload host (403). Next step: link it to the GitHub repo in the Netlify UI. Build `npm run build`, publish `dist`, and add env vars VITE_SUPABASE_URL / VITE_SUPABASE_KEY.
+
+## Files
+- `src/lib/api.js`: one data layer. Supabase or demo (localStorage). The DEMO flag turns on for `/w/demo`, `?demo`, or when there are no env vars.
+- `src/pages/Coach.jsx`: her dashboard. Login, clients, days, exercise editor, WhatsApp share, activity, cardio card plus weekly goal, "Salvo" toast. All in PT-BR.
+- `src/pages/ClientPage.jsx`: client link, Workout tab:
+  - Activity ring and iOS large-title collapse
+  - Segmented days and drawn checks
+  - Smart kg autofill
+  - Rest-timer island
+  - Auto-folding exercises
+  - Swipe-down video sheet
+  - Finish stats
+  - "Última vez / Recorde" and a 🏆 PR popup
+- `src/pages/ClientTabs.jsx`:
+  - Tab bar
+  - **Cardio** tab: weekly ring vs goal, 11 activity types, live stopwatch that survives reloads, save sheet with km/kcal/bpm/effort 1–10, pace, list
+  - **Progress** tab: weekly streak, month stats, 5-week calendar, records, strength chart, cardio-per-week chart
+- `src/components/ui.jsx`: icons, Logo, BRAND (`VITE_COACH_NAME`, `public/logo.png`), STR (PT/EN).
+- `supabase/schema.sql` + `supabase/cardio_progress.sql`: both already applied as migrations `core_schema` and `cardio_progress`.
+- Security model: RLS on every table, so the coach only sees her own clients. Clients never log in. They use slug-gated SECURITY DEFINER RPCs: get_plan, log_set, add_note, get_progress, log_cardio, delete_cardio. The Supabase advisor warns that these are public. That's intended.
+
+## What this chat did (decisions + why)
+- Started from a canvas mockup (claude.ai artifact "Workout Link — Preview"). Rafael chose the feminine look: plum `#2A1A2B`, rose `#F7A8BD`, blush `#FCE4EA`, ground `#F5EFF1`, Fraunces serif titles. The UI font is the system font (SF on iPhone).
+- Everything is in Brazilian Portuguese (an EN toggle stays on the client page). Numbers and dates use pt-BR (42,5 kg).
+- Removed the English YouTube sample video. Her own unlisted YouTube clips are the plan. Never guess video IDs.
+- Icons: Phosphor (MIT) instead of AI-generated icons. AI icons look inconsistent in UI. Google Flow (backgrounds/photos) was NOT used yet. Do it next only if a spot really needs a photo, and ask about credits first.
+- Rejected: building a native app or WhatsApp Flows (paid Meta API, overkill).
+
+## Bugs fixed (rules)
+- Tailwind v4: base CSS must be inside `@layer base`. Unlayered `button{color:inherit}` silently beat every text-color utility (blank active tab, invisible checks).
+- GitHub Pages: the app runs under `/workout-link/`. Vite `base` comes from PAGES_BASE, BrowserRouter basename = BASE_URL, and the workflow copies index.html to 404.html for deep links.
+- The cloud sandbox can't reach github.io, supabase.co or Netlify upload. Verify with Claude in Chrome and Supabase MCP `execute_sql` instead.
+
+## Status / next
+1. **Coach login (Rafael must do it once):** Supabase dashboard → project workout-link → Authentication → Users → Add user → his sister's email + password, tick "Auto Confirm User". Then she logs in at `/coach`, creates a client and sends the link.
+2. Test on a real iPhone inside WhatsApp (the in-app browser, the rest-timer sound, safe areas).
+3. Her logo (`public/logo.png`), name (`VITE_COACH_NAME` in the workflow env) and her demo videos.
+4. Ideas queue:
+   - Offline set saving + PWA "Add to Home Screen"
+   - Instagram story share card after finishing
+   - Exercise library
+   - Plan templates
+   - Weekly check-in (weight / sleep / energy)
+   - Coach view of client PRs
+   - Sell to other trainers (multi-coach SaaS)
+5. Bundle is ~500 KB (motion + phosphor). Code-split later if it's slow on phones.
+
+## Hard rules (from Rafael)
+- Short, casual, honest replies. Show screenshots, and say "Potential used: ~X%" on every visual result.
+- Look at the result yourself (Playwright at 390×844 and 1440×900) before saying it's done.
+- Push everything to GitHub. No paid tools without asking. Ask before Higgsfield or any paid AI generation.
+- After every fixed error, write why + a one-line rule (memory `/topics/rules-sites.md` for web).
