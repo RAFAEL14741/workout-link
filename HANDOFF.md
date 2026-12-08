@@ -67,6 +67,13 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - NEXT: (1) Rafael/sister pick: serif vs sans FF wordmark (+ the JR icon). (2) Rebuild the pick as a clean vector: Flow image = the idea, final geometry in code (real font, FF sharing one top bar, middle bars NOT crossing), or Flow's new SVG tool then fix. (3) Zoom-check at 600 px + 32 px. (4) Put it in the app: public/logo.png, icons (scripts in chat 2 made icon-*.png), VITE_COACH_NAME="Jhennyffer Rodrigues". (5) Mockups for her (deboss card / phone / IG profile).
 - Coach login still NOT created (Claude can't set passwords). Rafael: Supabase → Auth → Add user → jhensantos1704@gmail.com, Auto Confirm.
 
+## Chat 2, last turn (Dec 8 evening): sister's brief changed
+- She wants TWO logos: (1) a SYMBOL ("logo of something", like Target's bullseye / McDonald's arches), (2) a WORDMARK: first + last name in a fancy font. Base look = brand/board.png (plum). No mockups, no mail/merch.
+- Wordmark: DONE as options in brand/wordmark-options.png (code, real fonts): A Bodoni Moda italic + RODRIGUES caps (my pick), B Cormorant swash, C Bodoni caps (opsz 11) + italic Rodrigues. Fixed: B descender collision, C hairline H vanishing.
+- Symbol: NOT MATCHED. Flow NB3 hit the FREE USAGE LIMIT ("You've reached your usage limit", not charged) after a few gens; the 2 "sym-figure" files are WRONG (script grabbed old tiles when gen failed). Prompts ready: flow-bridge/jr-symbol-prompts.json (figure / ring / j-flame / lotus) + jr-symbol-job.ps1: rerun when the limit resets. My code symbols (source/sym.html: j-athlete, open ring, combo) rejected: generic / childish / too close to Target.
+- OPEN QUESTION for the sister: what should the symbol BE (a woman figure, a flower/lotus, a flame, a heart, the JR monogram)? Ask before generating.
+- flow-bridge bug to fix: when a generation fails, jr-logo.mjs still "finds" old tiles; check for the "Failed"/"usage limit" text before downloading.
+
 ## Status / next
 1. **Coach login (Rafael must do it once):** Supabase dashboard → project workout-link → Authentication → Users → Add user → his sister's email + password, tick "Auto Confirm User". Then she logs in at `/coach`, creates a client and sends the link.
 2. Test on a real iPhone inside WhatsApp (the in-app browser, the rest-timer sound, safe areas).

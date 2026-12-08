@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:12px;background:#fff;font:600 11px sans-serif}.row{display:flex;gap:12px;margin-bottom:12px;align-items:center}
+.t{width:300px;height:300px;background:#2A1A2B;display:flex;align-items:center;justify-content:center;position:relative}
+.lab{position:absolute;left:10px;top:8px;color:#fff;opacity:.5}
+.sm{display:flex;flex-direction:column;gap:10px;align-items:center}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <!-- j-athlete: head + body; body = one stroke, tilted forward like a stretch / lunge -->
+ <g id="jfig"><circle cx="168" cy="58" r="25"/><path d="M150 104 C 158 170, 150 235, 112 268 C 88 289, 56 286, 40 262" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round"/></g>
+ <!-- open progress ring -->
+ <g id="ring"><path d="M150 22 A128 128 0 1 1 41.2 82.6" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round"/></g>
+</defs></svg>
+<div class="row">
+ <div class="t"><span class="lab">1 · j atleta</span><svg viewBox="0 0 300 300" width="200" style="color:#D9BC86;fill:#D9BC86"><use href="#jfig" transform="translate(30,0)"/></svg></div>
+ <div class="t"><span class="lab">2 · anel</span><svg viewBox="0 0 300 300" width="200" style="color:#FBF5F2;fill:#FBF5F2"><g transform="translate(0,0)"><use href="#ring"/><circle cx="150" cy="150" r="30"/></g></svg></div>
+ <div class="t"><span class="lab">3 · j atleta no anel</span><svg viewBox="-20 -20 340 340" width="220" style="color:#D9BC86;fill:#D9BC86"><use href="#ring"/><use href="#jfig" transform="translate(150,155) scale(.62) translate(-118,-165)"/></svg></div>
+ <div class="sm">
+  <div style="width:64px;height:64px;border-radius:15px;background:#2A1A2B;display:flex;align-items:center;justify-content:center"><svg viewBox="-20 -20 340 340" width="48" style="color:#D9BC86;fill:#D9BC86"><use href="#ring"/><use href="#jfig" transform="translate(150,155) scale(.62) translate(-118,-165)"/></svg></div>
+  <div style="width:32px;height:32px;border-radius:8px;background:#2A1A2B;display:flex;align-items:center;justify-content:center"><svg viewBox="-20 -20 340 340" width="24" style="color:#D9BC86;fill:#D9BC86"><use href="#ring"/><use href="#jfig" transform="translate(150,155) scale(.62) translate(-118,-165)"/></svg></div>
+  <div style="width:32px;height:32px;border-radius:8px;background:#2A1A2B;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 300 300" width="24" style="color:#D9BC86;fill:#D9BC86"><use href="#jfig" transform="translate(30,0)"/></svg></div>
+ </div>
+</div></body></html>
