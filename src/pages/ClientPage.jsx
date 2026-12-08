@@ -6,7 +6,7 @@ import { Icon, Logo, BRAND, STR } from '../components/ui.jsx'
 const LANGKEY = 'wl-lang'
 const initialLang = () => {
   try { const v = localStorage.getItem(LANGKEY); if (v) return v } catch { /* ignore */ }
-  return navigator.language?.toLowerCase().startsWith('pt') ? 'pt' : 'en'
+  return 'pt'
 }
 
 export default function ClientPage() {

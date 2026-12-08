@@ -13,28 +13,28 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toStri
 const by = (k) => (a, b) => a[k] - b[k]
 
 // ---------------- demo store ----------------
-const DKEY = 'workout-link-demo-v1'
+const DKEY = 'workout-link-demo-v2-pt'
 function seed() {
   const c = { id: 'c1', name: 'Mariana', slug: 'demo', created_at: new Date().toISOString() }
   const days = [
-    { id: 'd1', client_id: 'c1', title: 'Day A · Legs', position: 0 },
-    { id: 'd2', client_id: 'c1', title: 'Day B · Upper', position: 1 },
-    { id: 'd3', client_id: 'c1', title: 'Day C · Glutes', position: 2 },
+    { id: 'd1', client_id: 'c1', title: 'Treino A · Pernas', position: 0 },
+    { id: 'd2', client_id: 'c1', title: 'Treino B · Superiores', position: 1 },
+    { id: 'd3', client_id: 'c1', title: 'Treino C · Glúteos', position: 2 },
   ]
   const ex = (id, day_id, position, name, sets, reps, rest, note, video_url = '') =>
     ({ id, day_id, position, name, sets, reps, rest, note, video_url })
   const exercises = [
-    ex('e1', 'd1', 0, 'Back squat', 4, '8', '90 s', 'Slow down, 2 sec pause at the bottom', 'https://www.youtube.com/watch?v=ultWZbUMPL8'),
-    ex('e2', 'd1', 1, 'Romanian deadlift', 3, '10', '75 s', 'Keep the bar close to your legs'),
-    ex('e3', 'd1', 2, 'Walking lunges', 3, '20', '60 s', 'Dumbbells, 10 per leg'),
-    ex('e4', 'd2', 0, 'Dumbbell shoulder press', 3, '10', '60 s', 'Core tight, no arching'),
-    ex('e5', 'd2', 1, 'Lat pulldown', 3, '12', '60 s', 'Pull to the top of your chest'),
-    ex('e6', 'd3', 0, 'Hip thrust', 4, '10', '90 s', 'Squeeze 1 sec at the top'),
+    ex('e1', 'd1', 0, 'Agachamento livre', 4, '8', '90 s', 'Desça devagar e segure 2 segundos embaixo'),
+    ex('e2', 'd1', 1, 'Stiff', 3, '10', '75 s', 'Barra sempre perto das pernas'),
+    ex('e3', 'd1', 2, 'Afundo caminhando', 3, '20', '60 s', 'Com halteres, 10 em cada perna'),
+    ex('e4', 'd2', 0, 'Desenvolvimento com halteres', 3, '10', '60 s', 'Abdômen firme, sem arquear as costas'),
+    ex('e5', 'd2', 1, 'Puxada alta', 3, '12', '60 s', 'Puxe até o topo do peito'),
+    ex('e6', 'd3', 0, 'Elevação pélvica', 4, '10', '90 s', 'Contraia 1 segundo lá em cima'),
   ]
   const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
   const set_logs = [40, 42.5, 45, 45, 47.5].flatMap((kg, i) =>
     [1, 2].map((s) => ({ id: uid(), client_id: 'c1', exercise_id: 'e1', set_no: s, kg, done: true, log_date: past((5 - i) * 3), updated_at: past((5 - i) * 3) + 'T07:10:00Z' })))
-  const client_notes = [{ id: 'n1', client_id: 'c1', day_id: 'd1', body: 'Knee felt a bit tight on lunges, went lighter.', created_at: past(3) + 'T07:40:00Z' }]
+  const client_notes = [{ id: 'n1', client_id: 'c1', day_id: 'd1', body: 'Senti o joelho no afundo, fiz com menos peso.', created_at: past(3) + 'T07:40:00Z' }]
   return { clients: [c], days, exercises, set_logs, client_notes }
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || seed() } catch { return seed() } }
@@ -52,10 +52,10 @@ export const coach = {
   async addClient(name) {
     if (DEMO) return demo((s) => {
       const c = { id: uid(), name, slug: uid(), created_at: new Date().toISOString() }
-      s.clients.push(c); s.days.push({ id: uid(), client_id: c.id, title: 'Day A', position: 0 }); return c
+      s.clients.push(c); s.days.push({ id: uid(), client_id: c.id, title: 'Treino A', position: 0 }); return c
     })
     const c = must(await supabase.from('clients').insert({ name }).select().single())
-    must(await supabase.from('days').insert({ client_id: c.id, title: 'Day A', position: 0 }))
+    must(await supabase.from('days').insert({ client_id: c.id, title: 'Treino A', position: 0 }))
     return c
   },
   async renameClient(id, name) {
@@ -85,7 +85,7 @@ export const coach = {
     must(await supabase.from('days').delete().eq('id', id))
   },
   async addExercise(dayId, position) {
-    const row = { day_id: dayId, position, name: 'New exercise', sets: 3, reps: '10', rest: '60 s', note: '', video_url: '' }
+    const row = { day_id: dayId, position, name: 'Novo exercício', sets: 3, reps: '10', rest: '60 s', note: '', video_url: '' }
     if (DEMO) return demo((s) => { const e = { id: uid(), ...row }; s.exercises.push(e); return e })
     return must(await supabase.from('exercises').insert(row).select().single())
   },
