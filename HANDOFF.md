@@ -55,6 +55,18 @@ Paste into a fresh chat: "Continue Workout Link. Read HANDOFF.md in RAFAEL14741/
 - Rejected: floating sync pill (covered the rest timer at the bottom, the greeting at the top) → moved into the header.
 - Test: Playwright fakes Supabase (route), cuts network, ticks 3 sets, reloads with no internet (still shows 3/6), restores → 3 log_set calls in order with local date. Scripts were in the cloud sandbox only.
 
+## Chat 2 (Dec 8): her LOGO (Jhennyffer Rodrigues), still choosing
+Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with fonts + html), `brand/flow/` (all Flow images + _sheet.jpg, _sheet2.jpg + prompts).
+- Name on logo: **Jhennyffer Rodrigues**, "PERSONAL TRAINER" line. Palette not locked yet; my rec = plum #2A1A2B + ivory/blush + champagne gold #B8935A/#D9BC86 (= app colors).
+- Round A (code, real fonts): Gloock wordmark + custom JR ligature (R stem flows into a hand-drawn J hook, merged with skia-pathops) → board.png, 3 palettes. Cold Opus review fixed: weak J hook, tiny secondary text, divider cliché, icon cut.
+- Round B "more fancy" (code): Couture (Bodoni Moda italic), Signature (Corinthia), Seal (Cinzel ring + JR) → fancy-options.png.
+- Rafael then said USE GOOGLE FLOW. Flow got **Nano Banana 3** today (Dec 8): spells text correctly, **0 credits** on his plan, plus a built-in "clean vector SVG" tool. flow-bridge job: `jr-logo.mjs` + `jr-logo-prompts.json` / `jr-logo2-prompts.json` (lib.mjs patched for the new Flow UI, see memory rules-browser).
+- Flow round 1: gold JR monogram, seal, signature, foil business card (brand/flow/jr-*.jpg). All spelled right.
+- Flow round 2, my own goal "quiet luxury, ONE authored detail" (research: premium brands like Equinox/Aman use confident wordmarks + one owned detail, not badges; must read at 32 px): fused-FF wordmark serif (v2-ff-caps) + sans (v2-sans), j-underline, JR app icon (v2-mono-icon_1 = best, reads at 40 px), debossed paper mockups. Apparel prompt was still generating at handoff.
+- HONEST STATUS: concept favourite = fused-FF wordmark (#4 serif or #9 sans) + v2-mono-icon_1. NOT shippable as-is: in the FF the first F's middle bar cuts through the second F's stem (a "+" shape) and edges are soft. Rejected: seal as MAIN logo (badge look), script #3 overlap, Bodoni/Italiana/Playfair in round A.
+- NEXT: (1) Rafael/sister pick: serif vs sans FF wordmark (+ the JR icon). (2) Rebuild the pick as a clean vector: Flow image = the idea, final geometry in code (real font, FF sharing one top bar, middle bars NOT crossing), or Flow's new SVG tool then fix. (3) Zoom-check at 600 px + 32 px. (4) Put it in the app: public/logo.png, icons (scripts in chat 2 made icon-*.png), VITE_COACH_NAME="Jhennyffer Rodrigues". (5) Mockups for her (deboss card / phone / IG profile).
+- Coach login still NOT created (Claude can't set passwords). Rafael: Supabase → Auth → Add user → jhensantos1704@gmail.com, Auto Confirm.
+
 ## Status / next
 1. **Coach login (Rafael must do it once):** Supabase dashboard → project workout-link → Authentication → Users → Add user → his sister's email + password, tick "Auto Confirm User". Then she logs in at `/coach`, creates a client and sends the link.
 2. Test on a real iPhone inside WhatsApp (the in-app browser, the rest-timer sound, safe areas).
