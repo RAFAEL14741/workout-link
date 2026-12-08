@@ -33,6 +33,8 @@ export const STR = {
     great: 'Workout saved!', greatSub: 'Your coach can see it. Rest up and drink water.', again: 'Back to workout',
     notFound: "This link doesn't work anymore. Ask your coach for a new one.", loading: 'Loading your workout…',
     empty: 'Your coach is still building this day.', noVideo: 'No video yet', offline: "Couldn't save — check your internet.",
+    resting: 'Rest', skip: 'Skip', add15: '+15 s', go: 'Next set!', doneEx: 'Done', of: 'of',
+    statSets: 'sets', statKg: 'kg lifted', statEx: 'exercises', ringLabel: 'Workout progress',
   },
   pt: {
     hi: (n) => `Oi ${n}, hoje é`, setsDone: (a, b) => `${a} de ${b} séries feitas`, tapHint: 'toque no check quando terminar a série',
@@ -41,5 +43,7 @@ export const STR = {
     great: 'Treino salvo!', greatSub: 'Sua coach já consegue ver. Descanse e beba água.', again: 'Voltar ao treino',
     notFound: 'Esse link não funciona mais. Peça um novo para sua coach.', loading: 'Carregando seu treino…',
     empty: 'Sua coach ainda está montando esse dia.', noVideo: 'Sem vídeo ainda', offline: 'Não salvou — confira sua internet.',
+    resting: 'Descanso', skip: 'Pular', add15: '+15 s', go: 'Próxima série!', doneEx: 'Feito', of: 'de',
+    statSets: 'séries', statKg: 'kg levantados', statEx: 'exercícios', ringLabel: 'Progresso do treino',
   },
 }

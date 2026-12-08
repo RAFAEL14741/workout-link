@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
 import { coach, supabase, DEMO, videoSource } from '../lib/api.js'
 import { Icon, Logo, BRAND } from '../components/ui.jsx'
 
@@ -66,7 +67,7 @@ function Dashboard() {
   const current = clients.find((c) => c.id === sel)
 
   return (
-    <div className="min-h-dvh flex flex-wrap">
+    <div className="min-h-dvh flex flex-wrap bg-ground">
       <aside className="flex-[1_1_260px] lg:max-w-[300px] bg-plum text-cream px-5 py-7 flex flex-col gap-7">
         <div className="flex items-center gap-3">
           <Logo size={44} />
@@ -76,7 +77,7 @@ function Dashboard() {
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <div className="text-[11px] tracking-[.08em] uppercase text-mist">Alunas</div>
+          <div className="text-[13px] text-mist">Alunas</div>
           {clients.map((c) => (
             <button key={c.id} onClick={() => setSel(c.id)}
               className={`flex items-center gap-3 p-3 rounded-xl text-left ${c.id === sel ? 'bg-plum-2' : 'hover:bg-plum-2/60'}`}>
@@ -123,7 +124,9 @@ function ClientPlan({ c, onChanged }) {
   useEffect(() => { load() }, [load])
 
   const day = days?.find((d) => d.id === dayId)
-  const run = async (fn) => { try { await fn(); await load() } catch (e) { setErr(e.message) } }
+  const [saved, setSaved] = useState(0)
+  const run = async (fn) => { try { await fn(); await load(); setSaved(Date.now()) } catch (e) { setErr(e.message) } }
+  useEffect(() => { if (!saved) return; const id = setTimeout(() => setSaved(0), 1600); return () => clearTimeout(id) }, [saved])
 
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* ignore */ } }
   const wa = `https://wa.me/?text=${encodeURIComponent(`Oi ${c.name.split(' ')[0]}! Aqui está seu treino 💪 Salve esse link, ele sempre mostra o treino atualizado:\n${link}`)}`
@@ -159,6 +162,15 @@ function ClientPlan({ c, onChanged }) {
         </div>
       </div>
       {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
+      <AnimatePresence>
+        {saved > 0 && (
+          <motion.div role="status" initial={{ y: -40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -40, opacity: 0, scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-black text-white text-sm font-semibold shadow-[0_10px_30px_rgba(42,26,43,.3)]">
+            <span className="w-6 h-6 rounded-full bg-rose text-plum flex items-center justify-center"><Icon.check width="14" height="14" /></span>Salvo
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex flex-wrap gap-6 items-start">
         <section className="flex-[999_1_520px] min-w-0 bg-white rounded-[20px] border border-line p-4 sm:p-6 flex flex-col gap-4">
@@ -166,7 +178,10 @@ function ClientPlan({ c, onChanged }) {
             <div className="flex flex-wrap gap-1.5 bg-cream p-1 rounded-xl">
               {(days || []).map((d) => (
                 <button key={d.id} onClick={() => setDayId(d.id)}
-                  className={`px-4 min-h-10 rounded-[9px] text-sm ${d.id === dayId ? 'bg-plum text-cream font-semibold' : 'text-muted font-medium'}`}>{d.title}</button>
+                  className={`relative px-4 min-h-10 rounded-[9px] text-sm transition-colors ${d.id === dayId ? 'text-cream font-semibold' : 'text-muted font-medium'}`}>
+                  {d.id === dayId && <motion.span layoutId="coach-day" transition={{ type: 'spring', stiffness: 520, damping: 34 }} className="absolute inset-0 rounded-[9px] bg-plum" />}
+                  <span className="relative">{d.title}</span>
+                </button>
               ))}
               <button onClick={addDay} aria-label="Novo treino" className="px-3 min-h-10 text-muted"><Icon.plus /></button>
             </div>
@@ -302,7 +317,7 @@ function Activity({ c, days }) {
   return (
     <section className="flex-[1_1_300px] flex flex-col gap-4">
       <div className="bg-plum text-cream rounded-[20px] p-5 flex flex-col gap-2">
-        <div className="text-xs tracking-[.06em] uppercase text-mist">Último treino</div>
+        <div className="text-[13px] text-mist">Último treino</div>
         {stats?.lastDate ? <>
           <div className="font-serif text-[26px] font-bold leading-tight">{stats.lastDay || 'Treino'}</div>
           <div className="text-[13px] text-[#E3D3DE]">{stats.lastSets} séries feitas · {fmt(stats.lastDate)}</div>

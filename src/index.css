@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --color-ground: #F5EFF1;
+  --ease-ios: cubic-bezier(.32, .72, 0, 1);
   --font-serif: "Fraunces", Georgia, serif;
   --color-cream: #FBF5F2;
   --color-plum: #2A1A2B;
@@ -24,4 +26,7 @@
   input, textarea, button, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-rose-deep); outline-offset: 2px; }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 }
