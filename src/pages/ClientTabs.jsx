@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
+import { DaySheet } from '../components/safety.jsx'
 import {
   PersonSimpleRun, PersonSimpleWalk, Bicycle, Stairs, Waves, Timer, Barbell, Heartbeat, ChartBar,
   Infinity as InfinityIcon, DotsThree, SneakerMove, Play, Pause, Stop, Plus, PersonSimpleSwim, MusicNotes, ArrowsClockwise, Trash, Path,
@@ -98,7 +99,7 @@ const Title = ({ children, right }) => <div className="flex items-baseline justi
 const Num = ({ v, label, big }) => <div className="min-w-0"><div className={`font-num leading-none ${big ? 'text-[64px]' : 'text-[34px]'}`}>{v}</div><div className="text-[13px] text-muted mt-1.5 leading-tight">{label}</div></div>
 
 /* ---------------- Cardio ---------------- */
-export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
+export function CardioTab({ slug, lang, prog, onLog, onDelete, hidden = () => false }) {
   const s = L[lang]
   const goal = prog?.cardio_goal_min ?? 150
   const logs = prog?.cardio || []
@@ -178,7 +179,7 @@ export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
         <Title>{s.recent}</Title>
         {logs.length === 0 && <p className="text-[15px] text-muted py-4">{s.none}</p>}
         <ul className="flex flex-col">
-          {logs.slice(0, 12).map((l) => {
+          {logs.filter((l) => !hidden(l.id)).slice(0, 12).map((l) => {
             const I = KIND_ICON[l.kind] || DotsThree; const p = paceStr(Number(l.minutes), Number(l.distance_km))
             return (
               <li key={l.id} className="flex items-center gap-3 py-3 border-t border-line first:border-t-0">
@@ -265,6 +266,7 @@ function CardioSheet({ s, init, onCancel, onSave }) {
 /* ---------------- Progress ---------------- */
 export function ProgressTab({ lang, prog }) {
   const s = L[lang]
+  const [openDay, setOpenDay] = useState(null)
   const sets = prog?.sets || []
   const cardio = prog?.cardio || []
   const goal = prog?.cardio_goal_min ?? 150
@@ -335,13 +337,15 @@ export function ProgressTab({ lang, prog }) {
         <div className="grid grid-cols-7 gap-y-1">
           {dow.map((d, i) => <div key={i} className="text-center text-[11px] text-muted pb-1">{d}</div>)}
           {data.cal.map((d) => (
-            <div key={d.k} title={d.k} className="h-11 flex flex-col items-center justify-center gap-[3px]">
+            <button key={d.k} disabled={d.future} onClick={() => setOpenDay(d.k)} aria-label={d.k} className="h-11 flex flex-col items-center justify-center gap-[3px] active:scale-90 transition-transform">
               <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] tabular-nums
                 ${d.s ? 'bg-rose text-plum font-semibold' : d.future ? 'text-line-2' : 'text-muted'} ${d.today ? 'outline outline-[1.5px] outline-offset-1 outline-plum' : ''}`}>{+d.k.slice(8)}</span>
               <span className={`w-1 h-1 rounded-full ${d.c ? 'bg-plum' : 'bg-transparent'}`} />
-            </div>
+            </button>
           ))}
         </div>
+        <p className="text-[12px] text-muted mt-2">{lang === 'pt' ? 'Toque num dia para ver o que você fez.' : 'Tap a day to see what you did.'}</p>
+        <DaySheet date={openDay} onClose={() => setOpenDay(null)} lang={lang} sets={sets} cardio={cardio} notes={prog?.notes || []} kindLabel={(k) => s.kind[k] || k} />
       </Card>
 
       <Card>

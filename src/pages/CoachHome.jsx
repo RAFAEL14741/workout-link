@@ -1,8 +1,9 @@
 // Coach home (Dec 8 2026): overview of ALL students + per-student progress.
 // Everything is computed from coach.getOverview() / coach.getActivity(), so no new tables.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { Icon, BRAND } from '../components/ui.jsx'
+import { DaySheet } from '../components/safety.jsx'
 
 // ---------- date helpers (local dates, same as the client side) ----------
 const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10) }
@@ -182,7 +183,9 @@ export function Overview({ clients, data, onOpen, onAdd }) {
 }
 
 // ---------------- STUDENT PROGRESS ----------------
+const KIND = { corrida: 'Corrida', caminhada: 'Caminhada', esteira: 'Esteira', bike: 'Bike', eliptico: 'Elíptico', escada: 'Escada', remo: 'Remo', corda: 'Corda', natacao: 'Natação', danca: 'Dança', outro: 'Outro' }
 export function StudentProgress({ c, days, act, cardio }) {
+  const [openDay, setOpenDay] = useState(null)
   const allEx = useMemo(() => days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.title }))), [days])
   const data = useMemo(() => act ? { logs: act.logs.map((l) => ({ ...l, client_id: c.id })), cardio: cardio.map((l) => ({ ...l, client_id: c.id })), notes: act.notes.map((n) => ({ ...n, client_id: c.id })) } : null, [act, cardio, c.id])
   const s = useMemo(() => data && studentStats(c.id, data, c.cardio_goal_min ?? 150), [data, c.id, c.cardio_goal_min])
@@ -221,11 +224,21 @@ export function StudentProgress({ c, days, act, cardio }) {
           <div className="flex items-center justify-between"><div className="font-semibold">Últimas 5 semanas</div><span className="text-xs text-muted">{s.dates.filter((d) => d >= start).length} treinos</span></div>
           <div className="grid grid-cols-7 gap-1.5">
             {WD.map((w, i) => <div key={i} className="text-[10px] text-muted text-center">{w}</div>)}
-            {cal.map((x) => (
-              <div key={x.d} title={fmt(x.d)} className={`aspect-square rounded-lg flex items-center justify-center text-[11px] tabular-nums
-                ${x.on ? 'bg-plum text-cream font-semibold' : x.future ? 'text-line-2' : 'bg-cream text-muted'} ${x.today ? 'ring-2 ring-rose' : ''}`}>{Number(x.d.slice(8))}</div>
-            ))}
+            {cal.map((x) => {
+              const cardioDay = cardio.some((l) => l.log_date === x.d)
+              return (
+                <button key={x.d} disabled={x.future} onClick={() => setOpenDay(x.d)} title={fmt(x.d)} aria-label={`Ver ${fmt(x.d)}`}
+                  className={`relative aspect-square rounded-lg flex items-center justify-center text-[11px] tabular-nums transition-transform active:scale-95
+                  ${x.on ? 'bg-plum text-cream font-semibold' : x.future ? 'text-line-2' : 'bg-cream text-muted hover:bg-blush'} ${x.today ? 'ring-2 ring-rose' : ''}`}>
+                  {Number(x.d.slice(8))}
+                  {cardioDay && <span className={`absolute bottom-1 w-1 h-1 rounded-full ${x.on ? 'bg-rose' : 'bg-plum'}`} />}
+                </button>
+              )
+            })}
           </div>
+          <p className="text-[12px] text-muted">Toque num dia para ver o treino.</p>
+          <DaySheet date={openDay} onClose={() => setOpenDay(null)} sets={data.logs} cardio={cardio} notes={act?.allNotes || act?.notes || []}
+            names={Object.fromEntries(allEx.map((e) => [e.id, e.name]))} reps={Object.fromEntries(allEx.map((e) => [e.id, e.reps]))} kindLabel={(k) => KIND[k] || k} />
         </Card>
 
         <Card className="flex-[1_1_300px] flex flex-col gap-2">

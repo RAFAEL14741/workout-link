@@ -126,3 +126,12 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - Coach: receipt KPI strip, student cards with 3 hairline stats (treinos / séries / recordes), "recado novo" text instead of 💬/🏆 pills and the mystery dot.
 - BUG FIXED (old, from chat 2): offline = blank page on hosts that send `Vary: Origin` (vite preview; maybe Netlify). Module-script requests carry Origin, precache requests don't → cache.match missed. Fix: `ignoreVary: true` in sw.js (assets are hashed). Also SW now precaches files referenced inside CSS (fonts). Cache name wl-v3. Verified by KILLING the server and reloading (Playwright setOffline also blocks the SW's own reads, so it's a bad test).
 - Kept on purpose: exercise set cards (the strong part), activity ring, bar charts, student chips on phone.
+
+## Chat 5 (Dec 9): ready-to-send safety pass
+- `src/components/safety.jsx`: `useConfirm()` in-app dialog (optional type-to-confirm word), `useUndo()` 5 s undo bar (real delete runs after 5 s or on pagehide; `top:true` on the client page so it never covers the rest timer), `DaySheet` tap-a-day history (sets kg×reps ✓, cardio, notes) shared by client calendar + coach calendar.
+- No more `window.confirm` anywhere. Rules: delete day = type APAGAR; remove exercise = confirm + undo (and says its set history goes too: FK cascade); client cardio delete = confirm + undo; new link = confirm.
+- **Archive instead of delete** (migration `archive_history`): `archive_client` swaps the slug for a random dead one (every slug RPC refuses it, no other code changed) + `archived_at`; `restore_client` = new link. Sidebar "Arquivadas · n", phone chip, banner + Restaurar. "Apagar para sempre" only exists on an archived student + APAGAR.
+- Coach now SEES cardio (StudentProgress was getting `cardio={[]}`); getActivity returns cardio + allNotes for 120 days. get_progress returns notes.
+- Tests: `qa/flow-test.mjs` (Playwright, demo mode, 25 flows, run against `vite preview` on :4173) all PASS, 0 console errors; real-DB SQL test (archive kills link, history kept, restore new link, notes in history, other coach blocked) PASS, rolled back.
+- Netlify project `jhennyffer-rodrigues` (id 9f54f3ed-9572-4398-8e72-ed60c3b74427) created + env vars set; NOT linked/deployed yet (sandbox can't reach Netlify upload; link the GitHub repo in Netlify UI → auto-deploys on push).
+- Known: removing an exercise deletes its logged history (cascade). Future: soft-delete exercises.

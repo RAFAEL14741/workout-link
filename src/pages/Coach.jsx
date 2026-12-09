@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { coach, supabase, DEMO, videoSource } from '../lib/api.js'
 import { Icon, Logo, BRAND } from '../components/ui.jsx'
+import { useConfirm, useUndo } from '../components/safety.jsx'
 import { Overview, StudentProgress, studentStats, ago, first, localDay } from './CoachHome.jsx'
 
 const WORDMARK = `${import.meta.env.BASE_URL}brand/wordmark-ivory.svg`
@@ -49,7 +50,10 @@ function Login() {
 }
 
 function Dashboard() {
-  const [clients, setClients] = useState([])
+  const [allClients, setClients] = useState([])
+  const clients = useMemo(() => allClients.filter((c) => !c.archived_at), [allClients])
+  const archived = useMemo(() => allClients.filter((c) => c.archived_at), [allClients])
+  const [showArch, setShowArch] = useState(false)
   const [sel, setSel] = useState('home')
   const [ov, setOv] = useState(null)
   const [adding, setAdding] = useState(false)
@@ -78,7 +82,7 @@ function Dashboard() {
     catch (e2) { setErr(e2.message) }
   }
 
-  const current = clients.find((c) => c.id === sel)
+  const current = allClients.find((c) => c.id === sel)
 
   const st = (c) => ov ? studentStats(c.id, ov) : null
   const navBtn = (active) => `flex items-center gap-3 p-2.5 rounded-xl text-left w-full ${active ? 'bg-plum-2' : 'hover:bg-plum-2/60'}`
@@ -116,6 +120,17 @@ function Dashboard() {
             <button onClick={() => setAdding(true)} className="flex items-center gap-2.5 p-3 w-full rounded-xl border border-dashed border-plum-3 text-[#E3D3DE] text-sm"><Icon.plus /> Nova aluna</button>
           )}</div>
         </div>
+        {archived.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <button onClick={() => setShowArch((x) => !x)} aria-expanded={showArch} className="text-left text-[12px] text-mist px-1 py-1">Arquivadas · {archived.length} {showArch ? '▾' : '▸'}</button>
+            {showArch && archived.map((c) => (
+              <button key={c.id} onClick={() => open(c.id)} className={`${navBtn(sel === c.id)} opacity-70`}>
+                <span className="w-9 h-9 rounded-full bg-plum-2 text-mist font-serif flex items-center justify-center shrink-0">{c.name.charAt(0)}</span>
+                <span className="text-[14px] truncate">{c.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <p className="mt-auto text-xs text-mist leading-relaxed">Tudo salva sozinho. A aluna sempre vê a versão mais nova no link dela.{DEMO && ' (Modo demo: salvo só neste navegador.)'}</p>
         {!DEMO && <button onClick={() => supabase.auth.signOut()} className="text-left text-xs text-mist underline">Sair</button>}
       </aside>
@@ -133,6 +148,7 @@ function Dashboard() {
               {s2 && <span className={`w-2 h-2 rounded-full ${s2.status.dot}`} />}{c.id === 'home' ? c.name : first(c.name)}
             </button>
           ) })}
+          {archived.length > 0 && <button onClick={() => open(archived[0].id)} className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-semibold ${current?.archived_at ? 'bg-rose text-plum' : 'bg-plum-2 text-mist'}`}>Arquivadas · {archived.length}</button>}
           <button onClick={() => { setSel('home'); setAdding(true) }} aria-label="Nova aluna" className="shrink-0 h-9 w-9 rounded-full bg-plum-2 flex items-center justify-center"><Icon.plus /></button>
         </nav>
         {adding && <div className="px-4">{addForm}</div>}
@@ -141,13 +157,14 @@ function Dashboard() {
       <main className="flex-1 min-w-0 px-4 py-6 sm:px-10 sm:py-8 flex flex-col gap-6 max-w-[1240px]">
         {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
         {sel === 'home' ? <Overview clients={clients} data={ov} onOpen={open} onAdd={() => setAdding(true)} />
-          : current ? <ClientPlan key={current.id} c={current} onChanged={loadClients} onBack={() => open('home')} /> : null}
+          : current ? <ClientPlan key={current.id} c={current} archived={archived} onOpen={open} onChanged={loadClients} onBack={() => open('home')} /> : null}
       </main>
     </div>
   )
 }
 
-function ClientPlan({ c, onChanged, onBack }) {
+function ClientPlan({ c, archived, onOpen, onChanged, onBack }) {
+  const [dialog, ask] = useConfirm()
   const [tab, setTab] = useState('progress')
   const [act, setAct] = useState(null)
   useEffect(() => {
@@ -178,13 +195,34 @@ function ClientPlan({ c, onChanged, onBack }) {
 
   const addDay = () => run(() => coach.addDay(c.id, `Treino ${String.fromCharCode(65 + (days?.length || 0))}`, days?.length || 0))
   const renameDay = () => { const n = window.prompt('Nome do treino', day.title); if (n?.trim()) run(() => coach.updateDay(day.id, { title: n.trim() })) }
-  const delDay = () => { if (window.confirm(`Apagar "${day.title}" e os exercícios?`)) run(() => coach.deleteDay(day.id)) }
+  const undo = useUndo((e) => { if (e) setErr(e.message); load(); setSaved(Date.now()) })
+  const delDay = async () => {
+    const n = day.exercises.length
+    if (await ask({ title: `Apagar "${day.title}"?`, danger: true, word: 'APAGAR', cta: 'Apagar treino',
+      body: `Apaga o treino, ${n === 1 ? 'o exercício' : `os ${n} exercícios`} e todo o histórico de séries deles. Não dá para desfazer.` }))
+      run(() => coach.deleteDay(day.id))
+  }
+  const delExercise = async (e) => {
+    if (await ask({ title: `Remover ${e.name}?`, cta: 'Remover', danger: true, body: 'O histórico de séries desse exercício também é apagado.' }))
+      undo.later(`${e.name} removido`, () => coach.deleteExercise(e.id), e.id)
+  }
   const renameClient = () => { const n = window.prompt('Nome da aluna', c.name); if (n?.trim()) coach.renameClient(c.id, n.trim()).then(onChanged) }
-  const resetLink = () => {
-    if (window.confirm(`Gerar um link novo para ${c.name}?\n\nO link antigo para de funcionar na hora. O treino e todo o histórico continuam salvos. Depois é só mandar o link novo pra ela.`))
+  const resetLink = async () => {
+    if (await ask({ title: `Gerar um link novo para ${first(c.name)}?`, cta: 'Gerar link novo',
+      body: 'O link antigo para de funcionar na hora. O treino e todo o histórico continuam salvos. Depois é só mandar o link novo pra ela.' }))
       coach.resetLink(c.id).then(onChanged).then(() => setSaved(Date.now())).catch((e) => setErr(e.message))
   }
-  const delClient = () => { if (window.confirm(`Apagar ${c.name}? O link dela vai parar de funcionar.`)) coach.deleteClient(c.id).then(onChanged) }
+  const archive = async () => {
+    if (await ask({ title: `Arquivar ${first(c.name)}?`, cta: 'Arquivar',
+      body: 'O link dela para de funcionar. O plano e todo o histórico ficam guardados, e você pode restaurar quando quiser (ela recebe um link novo).' }))
+      coach.archiveClient(c.id).then(onChanged).then(onBack).catch((e) => setErr(e.message))
+  }
+  const restore = () => coach.restoreClient(c.id).then(onChanged).then(() => setSaved(Date.now())).catch((e) => setErr(e.message))
+  const delClient = async () => {
+    if (await ask({ title: `Apagar ${c.name} para sempre?`, danger: true, word: 'APAGAR', cta: 'Apagar para sempre',
+      body: 'Apaga a aluna, o plano, todas as séries, cardios e recados. Não dá para desfazer.' }))
+      coach.deleteClient(c.id).then(onChanged).then(onBack).catch((e) => setErr(e.message))
+  }
 
   const move = (i, dir) => run(async () => {
     const ex = [...day.exercises]; const j = i + dir; if (j < 0 || j >= ex.length) return
@@ -201,15 +239,27 @@ function ClientPlan({ c, onChanged, onBack }) {
             <button onClick={renameClient} title="Renomear" className="text-left">{c.name}</button>
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        {!c.archived_at && <div className="flex flex-wrap gap-2.5">
           <div className="flex items-center gap-2.5 bg-white border border-line rounded-xl pl-3.5 pr-1.5 h-12 min-w-0">
             <span className="text-[13px] text-muted truncate max-w-[220px]">{link.replace(/^https?:\/\//, '')}</span>
             <button onClick={copy} className="px-3 py-2 rounded-lg bg-cream text-[13px] font-semibold">{copied ? 'Copiado!' : 'Copiar'}</button>
           </div>
           <a href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-2 h-12 px-4.5 rounded-xl bg-plum text-cream font-semibold text-sm"><Icon.whatsapp /> Enviar no WhatsApp</a>
           <a href={link} target="_blank" rel="noreferrer" className="flex items-center h-12 px-4 rounded-xl border border-line bg-white text-sm font-semibold">Ver link</a>
-        </div>
+        </div>}
       </div>
+      {c.archived_at && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-2 py-4">
+          <div>
+            <div className="font-semibold">Arquivada em {new Date(c.archived_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>
+            <div className="text-[14px] text-muted">O link dela não funciona. O histórico continua aqui.</div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {archived.length > 1 && <select aria-label="Outras arquivadas" value={c.id} onChange={(e) => onOpen(e.target.value)} className="h-11 px-3 rounded-xl border border-line-2 bg-white text-sm">{archived.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}
+            <button onClick={restore} className="h-11 px-4 rounded-xl bg-plum text-cream font-semibold text-sm">Restaurar (link novo)</button>
+          </div>
+        </div>
+      )}
       {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
       <AnimatePresence>
         {saved > 0 && (
@@ -232,7 +282,7 @@ function ClientPlan({ c, onChanged, onBack }) {
       </div>
 
       {tab === 'progress' && <>
-        <StudentProgress c={c} days={days || []} act={act} cardio={[]} />
+        <StudentProgress c={c} days={days || []} act={act} cardio={act?.cardio || []} />
         <Activity c={c} days={days || []} act={act} />
       </>}
 
@@ -261,10 +311,10 @@ function ClientPlan({ c, onChanged, onBack }) {
             </div>
           )}
 
-          {day?.exercises.map((e, i) => (
-            <ExerciseRow key={e.id} e={e} first={i === 0} last={i === day.exercises.length - 1}
+          {day?.exercises.filter((e) => !undo.hidden(e.id)).map((e, i, arr) => (
+            <ExerciseRow key={e.id} e={e} first={i === 0} last={i === arr.length - 1}
               onSave={(patch) => run(() => coach.updateExercise(e.id, patch))}
-              onDelete={() => { if (window.confirm(`Remover ${e.name}?`)) run(() => coach.deleteExercise(e.id)) }}
+              onDelete={() => delExercise(e)}
               onUp={() => move(i, -1)} onDown={() => move(i, 1)} />
           ))}
           {day && day.exercises.length === 0 && <p className="text-sm text-muted text-center py-6">Nenhum exercício ainda.</p>}
@@ -281,9 +331,15 @@ function ClientPlan({ c, onChanged, onBack }) {
       </div>}
 
       <div className="flex flex-wrap gap-5 self-start">
-        <button onClick={resetLink} className="text-xs text-muted underline">Gerar novo link</button>
-        <button onClick={delClient} className="text-xs text-muted underline">Apagar aluna</button>
+        {c.archived_at
+          ? <button onClick={delClient} className="text-xs text-rose-deep underline">Apagar para sempre</button>
+          : <>
+            <button onClick={resetLink} className="text-xs text-muted underline">Gerar novo link</button>
+            <button onClick={archive} className="text-xs text-muted underline">Arquivar aluna</button>
+          </>}
       </div>
+      {dialog}
+      {undo.bar}
     </>
   )
 }

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import { client, videoSource } from '../lib/api.js'
 import { Icon, BRAND, STR } from '../components/ui.jsx'
+import { useConfirm, useUndo } from '../components/safety.jsx'
 import { TabBar, CardioTab, ProgressTab, L } from './ClientTabs.jsx'
 import { Trophy } from '@phosphor-icons/react'
 import { useClientManifest, SyncChip, InstallCard } from '../components/AppMode.jsx'
@@ -40,6 +41,8 @@ export default function ClientPage() {
   const [prog, setProg] = useState(null)
   const [pr, setPr] = useState(null)
   const loadProg = useCallback(() => client.getProgress(slug).then(setProg).catch(() => {}), [slug])
+  const [confirmDialog, ask] = useConfirm()
+  const undo = useUndo(() => loadProg(), { top: true })
   useEffect(() => { loadProg() }, [loadProg])
   useEffect(() => { if (!pr) return; const id = setTimeout(() => setPr(null), 2600); return () => clearTimeout(id) }, [pr])
 
@@ -203,7 +206,13 @@ export default function ClientPage() {
           </div>
         )}
 
-        {tab === 1 && <CardioTab slug={slug} lang={lang} prog={prog} onLog={async (r) => { await client.logCardio(slug, r); await loadProg() }} onDelete={async (id) => { await client.deleteCardio(slug, id); loadProg() }} />}
+        {tab === 1 && <CardioTab slug={slug} lang={lang} prog={prog} onLog={async (r) => { await client.logCardio(slug, r); await loadProg() }} onDelete={async (id) => {
+          const l = prog?.cardio?.find((x) => x.id === id); const pt = lang === 'pt'
+          if (await ask({ title: pt ? 'Apagar este cardio?' : 'Delete this cardio?', cta: pt ? 'Apagar' : 'Delete', cancel: pt ? 'Cancelar' : 'Cancel', danger: true,
+            body: l ? `${L[lang].kind[l.kind] || l.kind} · ${Math.round(l.minutes)} min` : '' }))
+            undo.later(pt ? 'Cardio apagado' : 'Cardio deleted', () => client.deleteCardio(slug, id), id, pt ? 'Desfazer' : 'Undo')
+        }} hidden={undo.hidden} />}
+        {confirmDialog}{undo.bar}
         {tab === 2 && <ProgressTab lang={lang} prog={prog} />}
         {tab === 2 && <InstallCard lang={lang} className="mx-5 mt-4" />}
         {tab === 0 && <AnimatePresence mode="wait" initial={false}>

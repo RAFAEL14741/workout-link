@@ -93,6 +93,15 @@ export const coach = {
     if (DEMO) return demo((s) => { const c = s.clients.find((x) => x.id === id); c.slug = makeSlug(c.name); return c.slug })
     return must(await supabase.rpc('reset_client_link', { p_client: id }))
   },
+  // archive: link dies, plan + history stay; restore gives her a NEW link to send
+  async archiveClient(id) {
+    if (DEMO) return demo((s) => { const c = s.clients.find((x) => x.id === id); c.archived_at = new Date().toISOString(); c.slug = 'arquivada-' + uid() })
+    must(await supabase.rpc('archive_client', { p_client: id }))
+  },
+  async restoreClient(id) {
+    if (DEMO) return demo((s) => { const c = s.clients.find((x) => x.id === id); c.archived_at = null; c.slug = makeSlug(c.name); return c.slug })
+    return must(await supabase.rpc('restore_client', { p_client: id }))
+  },
   async deleteClient(id) {
     if (DEMO) return demo((s) => { s.clients = s.clients.filter((c) => c.id !== id) })
     must(await supabase.from('clients').delete().eq('id', id))
@@ -152,11 +161,17 @@ export const coach = {
     if (DEMO) return demo((s) => ({
       logs: s.set_logs.filter((l) => l.client_id === clientId),
       notes: s.client_notes.filter((n) => n.client_id === clientId).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5),
+      allNotes: s.client_notes.filter((n) => n.client_id === clientId),
+      cardio: (s.cardio_logs || []).filter((l) => l.client_id === clientId).sort((a, b) => b.log_date.localeCompare(a.log_date)),
     }))
-    const since = new Date(); since.setDate(since.getDate() - 60)
-    const logs = must(await supabase.from('set_logs').select('*').eq('client_id', clientId).gte('log_date', since.toISOString().slice(0, 10)))
-    const notes = must(await supabase.from('client_notes').select('*').eq('client_id', clientId).order('created_at', { ascending: false }).limit(5))
-    return { logs, notes }
+    const since = new Date(); since.setDate(since.getDate() - 120)
+    const d0 = since.toISOString().slice(0, 10)
+    const [logs, allNotes, cardio] = await Promise.all([
+      supabase.from('set_logs').select('*').eq('client_id', clientId).gte('log_date', d0).then(must),
+      supabase.from('client_notes').select('*').eq('client_id', clientId).gte('created_at', since.toISOString()).order('created_at', { ascending: false }).then(must),
+      supabase.from('cardio_logs').select('*').eq('client_id', clientId).gte('log_date', d0).order('log_date', { ascending: false }).then(must),
+    ])
+    return { logs, notes: allNotes.slice(0, 5), allNotes, cardio }
   },
 }
 
@@ -248,6 +263,7 @@ export const client = {
       return {
         cardio_goal_min: c.cardio_goal_min ?? 150,
         cardio: (s.cardio_logs || []).filter((l) => l.client_id === c.id).sort((a, b) => b.log_date.localeCompare(a.log_date)),
+        notes: s.client_notes.filter((n) => n.client_id === c.id),
         sets: s.set_logs.filter((l) => l.client_id === c.id && ex[l.exercise_id]).map((l) => ({ ...l, name: ex[l.exercise_id].name, reps: ex[l.exercise_id].reps })).sort((a, b) => a.log_date.localeCompare(b.log_date)),
       }
     })
