@@ -92,3 +92,11 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - Look at the result yourself (Playwright at 390×844 and 1440×900) before saying it's done.
 - Push everything to GitHub. No paid tools without asking. Ask before Higgsfield or any paid AI generation.
 - After every fixed error, write why + a one-line rule (memory `/topics/rules-sites.md` for web).
+
+## Chat 3 (Dec 8 night): logo picks + finals
+- PICKED: wordmark **A** (Bodoni Moda italic "Jhennyffer" + RODRIGUES caps + PERSONAL TRAINER). Symbol: Rafael wants ALL directions via Flow (JR monogram, woman figure, lotus, flame), initials-focused when using initials.
+- DONE (code, real fonts, pure paths, no font needed): `brand/final/` wordmark-A dark / light / plum-transparent / ivory-transparent / name-only. Script: `brand/source/wordmark.py`.
+- DONE (code): **JR monogram**: the italic J's stem IS the R's stem (R stem clipped with a sheared rect at the italic angle, foot-serif stub removed, R top aligned to J top, skia-pathops union), wght 700 so it reads at 32 px. `brand/final/jr-monogram-*.svg`, script `brand/source/mono2.py`. Preview: `brand/final/preview.png`.
+- BLOCKED: Flow is STILL at the free usage limit (Dec 8 ~7:30 pm, not charged). Prompts ready on the PC: `flow-bridge/jr-symbol2-prompts.json` (s2-jr-mono, s2-jr-bold, s2-figure, s2-lotus, s2-flame); run `jr-symbol2-job.ps1` (delete `STOP-jr` first) when the limit resets.
+- FIXED flow-bridge bug: a failed gen saved OLD lazy-loaded tiles from the previous project (happened twice, saved FMA kitchens as "monogram"). jr-logo.mjs now stops on new "usage limit"/"Failed" text and saves nothing if the new tile count isn't exactly 2.
+- NEXT: Flow round when the limit resets → pick a symbol (the JR code monogram is the safe default) → put it in the app (public/logo.png, icons, VITE_COACH_NAME).
