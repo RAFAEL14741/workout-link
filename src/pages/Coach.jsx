@@ -181,6 +181,10 @@ function ClientPlan({ c, onChanged, onBack }) {
   const renameDay = () => { const n = window.prompt('Nome do treino', day.title); if (n?.trim()) run(() => coach.updateDay(day.id, { title: n.trim() })) }
   const delDay = () => { if (window.confirm(`Apagar "${day.title}" e os exercícios?`)) run(() => coach.deleteDay(day.id)) }
   const renameClient = () => { const n = window.prompt('Nome da aluna', c.name); if (n?.trim()) coach.renameClient(c.id, n.trim()).then(onChanged) }
+  const resetLink = () => {
+    if (window.confirm(`Gerar um link novo para ${c.name}?\n\nO link antigo para de funcionar na hora. O treino e todo o histórico continuam salvos. Depois é só mandar o link novo pra ela.`))
+      coach.resetLink(c.id).then(onChanged).then(() => setSaved(Date.now())).catch((e) => setErr(e.message))
+  }
   const delClient = () => { if (window.confirm(`Apagar ${c.name}? O link dela vai parar de funcionar.`)) coach.deleteClient(c.id).then(onChanged) }
 
   const move = (i, dir) => run(async () => {
@@ -277,7 +281,10 @@ function ClientPlan({ c, onChanged, onBack }) {
 
       </div>}
 
-      <button onClick={delClient} className="self-start text-xs text-muted underline">Apagar aluna</button>
+      <div className="flex flex-wrap gap-5 self-start">
+        <button onClick={resetLink} className="text-xs text-muted underline">Gerar novo link</button>
+        <button onClick={delClient} className="text-xs text-muted underline">Apagar aluna</button>
+      </div>
     </>
   )
 }

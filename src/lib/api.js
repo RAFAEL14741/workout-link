@@ -14,6 +14,10 @@ export const DEMO = !supabase || /\/w\/demo(\/|$|\?)|[?&]demo\b/.test(typeof loc
 // Phone's LOCAL date (toISOString is UTC: after 7 pm in Philly it says tomorrow)
 export const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
 const newId = () => crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16))
+// same shape as the server's wl_new_slug: first name (no accents) + 6 random chars
+const SLUG_ABC = 'abcdefghjkmnpqrstuvwxyz23456789'
+const makeSlug = (name) => (name.trim().split(' ')[0].normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase().slice(0, 12) || 'treino') +
+  '-' + Array.from({ length: 6 }, () => SLUG_ABC[Math.floor(Math.random() * SLUG_ABC.length)]).join('')
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)
 const by = (k) => (a, b) => a[k] - b[k]
 
@@ -73,7 +77,7 @@ export const coach = {
   },
   async addClient(name) {
     if (DEMO) return demo((s) => {
-      const c = { id: uid(), name, slug: uid(), created_at: new Date().toISOString() }
+      const c = { id: uid(), name, slug: makeSlug(name), created_at: new Date().toISOString() }
       s.clients.push(c); s.days.push({ id: uid(), client_id: c.id, title: 'Treino A', position: 0 }); return c
     })
     const c = must(await supabase.from('clients').insert({ name }).select().single())
@@ -83,6 +87,11 @@ export const coach = {
   async renameClient(id, name) {
     if (DEMO) return demo((s) => { s.clients.find((c) => c.id === id).name = name })
     must(await supabase.from('clients').update({ name }).eq('id', id))
+  },
+  // new link, same history: the old link stops working right away
+  async resetLink(id) {
+    if (DEMO) return demo((s) => { const c = s.clients.find((x) => x.id === id); c.slug = makeSlug(c.name); return c.slug })
+    return must(await supabase.rpc('reset_client_link', { p_client: id }))
   },
   async deleteClient(id) {
     if (DEMO) return demo((s) => { s.clients = s.clients.filter((c) => c.id !== id) })
@@ -213,7 +222,7 @@ export const client = {
     })
     const key = `wl-plan-${slug}`, d = today()
     let plan
-    try { plan = must(await supabase.rpc('get_plan', { p_slug: slug, p_date: d })); if (plan) wr(key, { plan, date: d }) }
+    try { plan = must(await supabase.rpc('get_plan', { p_slug: slug, p_date: d })); if (plan) wr(key, { plan, date: d }); else { try { localStorage.removeItem(key); localStorage.removeItem(`wl-prog-${slug}`) } catch { /* ignore */ } } }
     catch (e) {
       const c = rd(key, null); if (!c || !isNet(e)) throw e
       plan = { ...c.plan, logs: c.date === d ? c.plan.logs : [], offline: true }

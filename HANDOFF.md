@@ -110,3 +110,9 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
   - api.js: coach.getOverview() = one fetch for all students (set_logs, cardio, notes, 60 days, RLS). Demo seed has 3 students (demo key v4).
 - Bugs fixed: (1) notes used UTC date (created_at.slice) → evening notes showed as tomorrow; now localDay(). (2) demo seed past() used UTC. (3) Logo showed image AND fallback letter. (4) "new record" badge when she only repeated her old best.
 - Checked with Playwright 1440×900 + 390×844, 0 console errors. Not yet checked on the live Supabase data (needs her login).
+
+## Chat 4 (Dec 8 night): nicer links + "Gerar novo link"
+- Links now look like `/w/mariana-k7p2qx` (first name, accents stripped, + 6 random chars from an alphabet with no look-alikes, ~887M combos). Made by DB trigger `clients_slug` → `wl_new_slug(name)`, so the app can't pick its own slug. Migration `client_links` (supabase/client_links.sql).
+- "Gerar novo link" (bottom of the student page, next to Apagar aluna): `reset_client_link(p_client)` (security invoker → RLS, coach only resets her own). Old link dies at once, plan + history kept. Use when a client stops paying or shares her link.
+- A phone that opens a dead link online now wipes its cached plan/progress for that slug.
+- Tested: SQL flow (insert → log set → reset → old link null, new link has the log, 1 history row), rolled back. Playwright demo 1440 + 390: slug changes, 0 console errors.
