@@ -109,8 +109,7 @@ function Dashboard() {
                 {s2 && <span className={`absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full border-2 border-plum ${s2.status.dot}`} />}
               </span>
               <span className="flex-1 min-w-0"><span className="block font-semibold text-sm truncate">{c.name}</span>
-                {s2 && <span className="block text-[11px] text-mist truncate">{ago(s2.last)}</span>}</span>
-              {s2?.newNotes.length > 0 && <span className="w-2 h-2 rounded-full bg-rose shrink-0" title="Recado novo" />}
+                {s2 && <span className="block text-[11px] text-mist truncate">{ago(s2.last)}{s2.newNotes.length > 0 && <span className="text-rose"> · recado novo</span>}</span>}</span>
             </button>
           ) })}
           <div className="mt-2">{addForm || (
@@ -251,7 +250,7 @@ function ClientPlan({ c, onChanged, onBack }) {
               <button onClick={addDay} aria-label="Novo treino" className="px-3 min-h-10 text-muted"><Icon.plus /></button>
             </div>
             <span className="flex items-center gap-2 text-[13px] text-rose-deep bg-blush px-3 py-2 rounded-full">
-              <span className="w-2 h-2 rounded-full bg-[#E0567A]" />Ao vivo no link dela
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-deep" />Ao vivo no link dela
             </span>
           </div>
 

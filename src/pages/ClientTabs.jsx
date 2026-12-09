@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
-  Barbell, PersonSimpleRun, PersonSimpleWalk, Bicycle, Stairs, Waves, Heartbeat, Fire, Timer, Trophy, ChartBar,
-  Lightning, SneakerMove, Play, Pause, Stop, Plus, PersonSimpleSwim, MusicNotes, Sparkle, ArrowsClockwise, Trash, Path,
+  PersonSimpleRun, PersonSimpleWalk, Bicycle, Stairs, Waves, Timer, Barbell, Heartbeat, ChartBar,
+  Infinity as InfinityIcon, DotsThree, SneakerMove, Play, Pause, Stop, Plus, PersonSimpleSwim, MusicNotes, ArrowsClockwise, Trash, Path,
 } from '@phosphor-icons/react'
 
 const IOS = [0.32, 0.72, 0, 1]
@@ -17,8 +17,8 @@ const weekStart = (d = new Date()) => { const x = new Date(d); const k = (x.getD
 
 export const KINDS = [
   ['corrida', PersonSimpleRun], ['caminhada', PersonSimpleWalk], ['esteira', SneakerMove], ['bike', Bicycle],
-  ['eliptico', ArrowsClockwise], ['escada', Stairs], ['remo', Waves], ['corda', Lightning],
-  ['natacao', PersonSimpleSwim], ['danca', MusicNotes], ['outro', Sparkle],
+  ['eliptico', InfinityIcon], ['escada', Stairs], ['remo', Waves], ['corda', ArrowsClockwise],
+  ['natacao', PersonSimpleSwim], ['danca', MusicNotes], ['outro', DotsThree],
 ]
 const KIND_ICON = Object.fromEntries(KINDS)
 
@@ -66,7 +66,7 @@ export function TabBar({ tab, setTab, lang }) {
           return (
             <button key={name} onClick={() => { tap(); setTab(i); window.scrollTo({ top: 0 }) }} aria-current={on ? 'page' : undefined}
               className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${on ? 'text-plum' : 'text-muted'}`}>
-              {on && <motion.span layoutId="tab-pill" transition={SPRING} className="absolute top-1.5 w-14 h-8 rounded-full bg-blush" />}
+              {on && <motion.span layoutId="tab-line" transition={SPRING} className="absolute -top-px inset-x-7 h-[2px] bg-gold" />}
               <I size={24} weight={on ? 'fill' : 'regular'} className="relative" />
               <span className="relative">{name}</span>
             </button>
@@ -91,7 +91,11 @@ function Ring({ pct, size, stroke, track = 'stroke-line', color = 'stroke-rose',
   )
 }
 
-const Card = ({ children, className = '' }) => <section className={`bg-white rounded-[22px] p-4 ${className}`}>{children}</section>
+// Sections are separated by one hairline (the line from her JR monogram), not boxed in cards
+const Card = ({ children, className = '' }) => <section className={`border-t border-line-2 pt-5 pb-1 ${className}`}>{children}</section>
+const Title = ({ children, right }) => <div className="flex items-baseline justify-between mb-3"><h2 className="font-semibold text-[17px]">{children}</h2>{right}</div>
+// big Bodoni numeral + small label underneath
+const Num = ({ v, label, big }) => <div className="min-w-0"><div className={`font-num leading-none ${big ? 'text-[64px]' : 'text-[34px]'}`}>{v}</div><div className="text-[13px] text-muted mt-1.5 leading-tight">{label}</div></div>
 
 /* ---------------- Cardio ---------------- */
 export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
@@ -122,24 +126,20 @@ export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
   const stop = () => { tap(20); setForm({ kind: live.kind, minutes: Math.max(1, Math.round(secs / 60)) }) }
 
   const saved = async (row) => { await onLog(row); setLive(null); setForm(null) }
-  const LiveIcon = KIND_ICON[live?.kind] || Sparkle
+  const LiveIcon = KIND_ICON[live?.kind] || DotsThree
 
   return (
     <div className="px-5 pt-5 flex flex-col gap-4">
-      <Card className="flex items-center gap-4">
-        <Ring pct={week.min / Math.max(goal, 1)} size={96} stroke={11} color="stroke-rose-deep">
-          <span className="text-[22px] font-semibold tabular-nums">{Math.round(week.min)}</span>
-          <span className="text-[11px] text-muted">/{goal} {s.min}</span>
-        </Ring>
-        <div className="min-w-0">
-          <div className="font-semibold text-[17px]">{s.week}</div>
-          <div className="flex gap-4 mt-1.5">
-            <div><div className="text-[20px] font-semibold tabular-nums">{f1(week.km)}</div><div className="text-[12px] text-muted">{s.km}</div></div>
-            <div><div className="text-[20px] font-semibold tabular-nums">{week.n}</div><div className="text-[12px] text-muted">{s.sessions}</div></div>
-          </div>
-          <p className="text-[12px] text-muted mt-2 leading-snug">{s.who}</p>
+      <section className="pt-1 pb-2">
+        <div className="flex items-end gap-3">
+          <span className="font-num text-[72px] leading-[.8]">{Math.round(week.min)}</span>
+          <span className="text-[15px] text-muted pb-1">{lang === 'pt' ? `de ${goal} min esta semana` : `of ${goal} min this week`}</span>
         </div>
-      </Card>
+        <div className="mt-4 h-[3px] bg-line rounded-full overflow-hidden" role="progressbar" aria-valuenow={Math.round(week.min)} aria-valuemax={goal}>
+          <motion.div className="h-full bg-rose-deep" initial={{ width: 0 }} animate={{ width: `${Math.min(100, (week.min / Math.max(goal, 1)) * 100)}%` }} transition={SOFT} />
+        </div>
+        <div className="mt-3 text-[15px] tabular-nums text-plum-3">{f1(week.km)} km <span className="text-mist px-1">/</span> {week.n} {week.n === 1 ? (lang === 'pt' ? 'sessão' : 'session') : s.sessions}</div>
+      </section>
 
       <AnimatePresence mode="wait" initial={false}>
         {live ? (
@@ -155,18 +155,19 @@ export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
             </div>
           </motion.section>
         ) : (
-          <motion.section key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="bg-white rounded-[22px] p-4 flex flex-col gap-3">
+          <motion.section key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-t border-line-2 pt-5 flex flex-col gap-3">
             <div className="font-semibold text-[17px]">{s.pick}</div>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-x-2 gap-y-1">
               {KINDS.map(([k, I]) => (
                 <motion.button key={k} whileTap={{ scale: 0.92 }} onClick={() => { tap(); setKind(k) }} aria-pressed={kind === k}
-                  className={`h-[74px] rounded-[16px] flex flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors ${kind === k ? 'bg-plum text-cream' : 'bg-ground text-plum'}`}>
-                  <I size={26} weight={kind === k ? 'fill' : 'regular'} className={kind === k ? 'text-rose' : ''} />{s.kind[k]}
+                  className={`relative h-[68px] flex flex-col items-center justify-center gap-1.5 text-[12px] transition-colors ${kind === k ? 'text-plum font-semibold' : 'text-muted font-medium'}`}>
+                  <I size={24} weight={kind === k ? 'bold' : 'regular'} />{s.kind[k]}
+                  {kind === k && <motion.span layoutId="kind-line" transition={SPRING} className="absolute bottom-1 inset-x-4 h-[2px] bg-gold" />}
                 </motion.button>
               ))}
             </div>
             <motion.button whileTap={{ scale: 0.97 }} onClick={start} className="h-14 rounded-[18px] bg-plum text-cream font-semibold text-[17px] flex items-center justify-center gap-2">
-              <Timer size={22} weight="fill" className="text-rose" />{s.start}
+              {s.start}
             </motion.button>
             <button onClick={() => setForm({ kind, minutes: '' })} className="h-11 text-[15px] font-semibold text-rose-deep">{s.manual}</button>
           </motion.section>
@@ -174,14 +175,14 @@ export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
       </AnimatePresence>
 
       <Card>
-        <div className="font-semibold text-[17px] mb-2">{s.recent}</div>
+        <Title>{s.recent}</Title>
         {logs.length === 0 && <p className="text-[15px] text-muted py-4">{s.none}</p>}
         <ul className="flex flex-col">
           {logs.slice(0, 12).map((l) => {
-            const I = KIND_ICON[l.kind] || Sparkle; const p = paceStr(Number(l.minutes), Number(l.distance_km))
+            const I = KIND_ICON[l.kind] || DotsThree; const p = paceStr(Number(l.minutes), Number(l.distance_km))
             return (
-              <li key={l.id} className="flex items-center gap-3 py-2.5 border-t border-line first:border-t-0">
-                <span className="w-11 h-11 rounded-[14px] bg-blush text-rose-deep flex items-center justify-center shrink-0"><I size={22} weight="fill" /></span>
+              <li key={l.id} className="flex items-center gap-3 py-3 border-t border-line first:border-t-0">
+                <I size={22} className="text-muted shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-[15px]">{s.kind[l.kind]} <span className="font-normal text-muted text-[13px]">· {fmtDate(l.log_date, lang)}</span></div>
                   <div className="text-[13px] text-muted tabular-nums flex flex-wrap gap-x-3">
@@ -192,7 +193,7 @@ export function CardioTab({ slug, lang, prog, onLog, onDelete }) {
                     {l.avg_hr ? <span>{l.avg_hr} bpm</span> : null}
                   </div>
                 </div>
-                {l.rpe ? <span className="text-[12px] font-semibold px-2 py-1 rounded-full bg-ground text-plum-3 shrink-0">{s.zones[zoneOf(l.rpe)]}</span> : null}
+                {l.rpe ? <span className="text-[13px] text-muted shrink-0">{s.zones[zoneOf(l.rpe)]}</span> : null}
                 {l.log_date >= iso(new Date(Date.now() - 86400000)) && (
                   <button onClick={() => onDelete(l.id)} aria-label={s.del} className="w-9 h-9 flex items-center justify-center text-muted shrink-0"><Trash size={18} /></button>
                 )}
@@ -229,7 +230,7 @@ function CardioSheet({ s, init, onCancel, onSave }) {
         className="absolute bottom-0 inset-x-0 mx-auto max-w-[480px] max-h-[92dvh] overflow-y-auto bg-white rounded-t-[30px] px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
         <div className="flex justify-center pt-2.5 pb-3"><span className="w-10 h-[5px] rounded-full bg-line-2" /></div>
         <div className="flex items-center gap-3 mb-4">
-          {(() => { const I = KIND_ICON[v.kind] || Sparkle; return <span className="w-12 h-12 rounded-[16px] bg-plum text-rose flex items-center justify-center"><I size={26} weight="fill" /></span> })()}
+          {(() => { const I = KIND_ICON[v.kind] || DotsThree; return <span className="w-12 h-12 rounded-[16px] bg-plum text-rose flex items-center justify-center"><I size={26} weight="fill" /></span> })()}
           <h2 className="font-serif text-[28px] leading-tight">{s.kind[v.kind]}</h2>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -312,61 +313,47 @@ export function ProgressTab({ lang, prog }) {
 
   return (
     <div className="px-5 pt-5 flex flex-col gap-4">
-      <Card className="flex items-center gap-4">
-        <motion.span initial={{ scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={SPRING}
-          className="w-16 h-16 rounded-[20px] bg-plum text-rose flex items-center justify-center shrink-0"><Fire size={34} weight="fill" /></motion.span>
-        <div>
-          <div className="text-[34px] font-semibold leading-none tabular-nums">{data.streak}</div>
-          <div className="text-[15px] text-muted mt-1">{s.streak(data.streak)}</div>
-        </div>
-      </Card>
+      <section className="pt-1 pb-2 flex items-end gap-3">
+        <span className="font-num text-[72px] leading-[.8]">{data.streak}</span>
+        <span className="text-[15px] text-muted pb-1">{s.streak(data.streak)}</span>
+      </section>
 
       <Card>
-        <div className="font-semibold text-[17px] mb-3">{s.month}</div>
-        <div className="grid grid-cols-3 gap-2">
-          {[[Barbell, data.monthWorkouts, s.workouts], [Heartbeat, Math.round(data.monthCardio), s.cardioMin], [Lightning, f1(data.monthKg), s.lifted]].map(([I, val, k]) => (
-            <div key={k} className="bg-ground rounded-[16px] p-3">
-              <I size={20} weight="fill" className="text-rose-deep" />
-              <div className="text-[20px] font-semibold tabular-nums mt-1">{val}</div>
-              <div className="text-[12px] text-muted leading-tight">{k}</div>
-            </div>
+        <Title><span className="capitalize">{new Date().toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US', { month: 'long' })}</span></Title>
+        <div className="grid grid-cols-3 divide-x divide-line-2">
+          {[[data.monthWorkouts, s.workouts], [Math.round(data.monthCardio), s.cardioMin], [f1(data.monthKg), s.lifted]].map(([val, k], n) => (
+            <div key={k} className={n ? 'pl-4' : 'pr-2'}><Num v={val} label={k} /></div>
           ))}
         </div>
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between mb-3">
-          <div className="font-semibold text-[17px]">{s.calendar}</div>
-          <div className="flex gap-3 text-[12px] text-muted">
+        <Title right={<div className="flex gap-3 text-[12px] text-muted">
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-rose" />{s.legendS}</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-plum" />{s.legendC}</span>
-          </div>
-        </div>
-        <div className="grid grid-cols-7 gap-1.5">
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-plum" />{s.legendC}</span>
+          </div>}>{s.calendar}</Title>
+        <div className="grid grid-cols-7 gap-y-1">
           {dow.map((d, i) => <div key={i} className="text-center text-[11px] text-muted pb-1">{d}</div>)}
           {data.cal.map((d) => (
-            <div key={d.k} title={d.k} className={`aspect-square rounded-[10px] flex items-center justify-center ${d.future ? 'bg-transparent' : 'bg-ground'} ${d.today ? 'ring-2 ring-plum' : ''}`}>
-              {(d.s || d.c) && (
-                <span className="flex gap-0.5">
-                  {d.s && <span className="w-2.5 h-2.5 rounded-full bg-rose" />}
-                  {d.c && <span className="w-2.5 h-2.5 rounded-full bg-plum" />}
-                </span>
-              )}
+            <div key={d.k} title={d.k} className="h-11 flex flex-col items-center justify-center gap-[3px]">
+              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] tabular-nums
+                ${d.s ? 'bg-rose text-plum font-semibold' : d.future ? 'text-line-2' : 'text-muted'} ${d.today ? 'outline outline-[1.5px] outline-offset-1 outline-plum' : ''}`}>{+d.k.slice(8)}</span>
+              <span className={`w-1 h-1 rounded-full ${d.c ? 'bg-plum' : 'bg-transparent'}`} />
             </div>
           ))}
         </div>
       </Card>
 
       <Card>
-        <div className="flex items-center gap-2 mb-2"><Trophy size={20} weight="fill" className="text-rose-deep" /><div className="font-semibold text-[17px]">{s.records}</div></div>
+        <Title>{s.records}</Title>
         {data.records.length === 0 ? <p className="text-[15px] text-muted py-2">{s.noRecords}</p> : (
           <ul>
             {data.records.slice(0, 8).map((r) => (
-              <li key={r.id} className="flex items-center justify-between py-2.5 border-t border-line first:border-t-0">
+              <li key={r.id} className="flex items-baseline justify-between py-3 border-t border-line first:border-t-0">
                 <span className="text-[15px] font-medium truncate pr-3">{r.name}</span>
                 <span className="flex items-center gap-2 shrink-0">
-                  {recent(r.date) && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose text-plum">{s.newPr}</span>}
-                  <span className="text-[17px] font-semibold tabular-nums">{f1(r.best)} kg</span>
+                  {recent(r.date) && <span className="text-[13px] font-semibold text-rose-deep">{s.newPr}</span>}
+                  <span className="font-num text-[24px] leading-none">{f1(r.best)}<span className="font-sans text-[13px] text-muted ml-1">kg</span></span>
                 </span>
               </li>
             ))}
@@ -376,12 +363,13 @@ export function ProgressTab({ lang, prog }) {
 
       {chartEx && (
         <Card>
-          <div className="font-semibold text-[17px]">{s.strength}</div>
-          <div className="flex gap-1.5 overflow-x-auto mt-2 -mx-1 px-1 pb-1">
-            {data.records.map((r) => (
-              <button key={r.id} onClick={() => setExId(r.id)} className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-medium ${r.id === chartEx.id ? 'bg-plum text-cream' : 'bg-ground text-plum'}`}>{r.name}</button>
-            ))}
-          </div>
+          <Title>{s.strength}</Title>
+          <label className="relative inline-flex items-center gap-1.5 text-[15px] font-medium text-plum-3 border-b border-plum/30 pb-0.5">
+            <select value={chartEx.id} onChange={(e) => setExId(e.target.value)} className="appearance-none bg-transparent pr-5 outline-none" aria-label={s.strength}>
+              {data.records.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            <svg width="12" height="12" viewBox="0 0 24 24" className="absolute right-0 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 9l6 6 6-6" /></svg>
+          </label>
           <div className="flex items-end gap-2 h-32 mt-3">
             {series.map(([d, kg], i) => (
               <div key={d} className="flex-1 h-full flex flex-col items-center justify-end gap-1">
@@ -394,7 +382,7 @@ export function ProgressTab({ lang, prog }) {
       )}
 
       <Card>
-        <div className="font-semibold text-[17px]">{s.cardioWeeks}</div>
+        <Title>{s.cardioWeeks}</Title>
         <div className="relative flex items-end gap-2 h-32 mt-3">
           <div className="absolute inset-x-0 border-t border-dashed border-rose-deep/50" style={{ bottom: `${(goal / maxW) * 80 + 12}%` }}>
             <span className="absolute right-0 -top-5 text-[11px] text-rose-deep">{s.goal(goal)}</span>

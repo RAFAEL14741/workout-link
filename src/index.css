@@ -1,10 +1,18 @@
 @import "tailwindcss";
 
+/* Bodoni Moda (OFL), self-hosted: bundled into /assets so the service worker caches it for offline,
+   and no request goes to Google. Variable: opsz 6–96, wght 400–900. */
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("./assets/fonts/bodoni-moda.woff2") format("woff2");
+  font-weight: 400 900; font-style: normal; font-display: swap;
+}
+
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --color-ground: #F5EFF1;
   --ease-ios: cubic-bezier(.32, .72, 0, 1);
-  --font-serif: "Fraunces", Georgia, serif;
+  --font-serif: "Bodoni Moda", "Didot", Georgia, serif;
   --color-cream: #FBF5F2;
   --color-plum: #2A1A2B;
   --color-plum-2: #3D2A3E;
@@ -17,6 +25,7 @@
   --color-line: #EEDDE2;
   --color-line-2: #DCC3CC;
   --color-shell: #FFFAFB;
+  --color-gold: #B8935A;   /* champagne from her logo — hairlines + one accent only */
 }
 
 /* Base styles MUST live in @layer base: unlayered CSS beats every Tailwind utility (text-*, bg-*) */
@@ -27,6 +36,10 @@
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-rose-deep); outline-offset: 2px; }
   button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  /* Bodoni is a display face: keep it big, numbers lining + tabular */
+  .font-serif { font-optical-sizing: auto; font-variant-numeric: lining-nums tabular-nums; }
+  /* numbers: same Bodoni but a low optical size + medium weight, so 1 reads as 1 (at display opsz it looked like a capital I) */
+  .font-num { font-family: var(--font-serif); font-variation-settings: "opsz" 14, "wght" 520; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.01em; }
   input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 }

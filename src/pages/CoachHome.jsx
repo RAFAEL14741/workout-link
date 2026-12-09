@@ -60,15 +60,17 @@ export function studentStats(cid, data, goal = 150) {
 
 const Card = ({ children, className = '' }) => <section className={`bg-white border border-line rounded-[20px] p-5 ${className}`}>{children}</section>
 
-function Kpi({ label, value, sub, tone = '' }) {
+// One "receipt" strip: big Bodoni numbers between hairlines, no boxes (was 4 tinted KPI cards)
+function Kpi({ label, value, sub, alert }) {
   return (
-    <div className={`rounded-[18px] p-4 flex flex-col gap-1 ${tone || 'bg-white border border-line'}`}>
-      <div className="text-[12px] opacity-75">{label}</div>
-      <div className="font-serif text-[34px] leading-none tabular-nums">{value}</div>
-      {sub && <div className="text-[12px] opacity-75">{sub}</div>}
+    <div className="py-1 lg:px-6 lg:first:pl-0 min-w-0">
+      <div className={`font-num text-[44px] leading-none ${alert ? 'text-rose-deep' : ''}`}>{value}</div>
+      <div className="text-[13px] text-plum-3 mt-2">{label}</div>
+      {sub && <div className="text-[12px] text-muted">{sub}</div>}
     </div>
   )
 }
+const KpiRow = ({ children }) => <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 border-y border-line-2 py-5 lg:divide-x lg:divide-line-2">{children}</div>
 
 export function WeekDots({ week, small }) {
   return (
@@ -103,16 +105,16 @@ export function Overview({ clients, data, onOpen, onAdd }) {
         <h1 className="font-serif text-[38px] leading-tight tracking-tight mt-1">{greet()}, {first(BRAND.name)}</h1>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi tone="bg-plum text-cream" label="Treinaram esta semana" value={`${active}/${clients.length}`} sub="alunas" />
-        <Kpi label="Treinos na semana" value={workouts} sub="somando todas" />
-        <Kpi label="Recordes na semana" value={prs} sub={prs ? '🏆 carga nova' : 'nenhum ainda'} />
-        <Kpi tone={attention.length ? 'bg-blush text-rose-deep' : ''} label="Precisam de atenção" value={attention.length} sub="sem treinar 4+ dias" />
-      </div>
+      <KpiRow>
+        <Kpi label="alunas treinaram esta semana" value={`${active}/${clients.length}`} />
+        <Kpi label="treinos na semana" value={workouts} />
+        <Kpi label="recordes na semana" value={prs} />
+        <Kpi alert={attention.length > 0} label="sem treinar há 4+ dias" value={attention.length} />
+      </KpiRow>
 
       {attention.length > 0 && (
         <Card className="flex flex-col gap-3">
-          <div className="font-semibold">Mande uma mensagem 💬</div>
+          <div className="font-semibold">Mande uma mensagem</div>
           {attention.map(({ c, s }) => (
             <div key={c.id} className="flex items-center gap-3 border-t border-line pt-3 first-of-type:border-0 first-of-type:pt-0">
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${s.status.dot}`} />
@@ -145,14 +147,13 @@ export function Overview({ clients, data, onOpen, onAdd }) {
                   <div className="text-xs text-muted">{ago(s.last)}</div>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  {s.prs > 0 && <span title="Recorde esta semana" className="text-[11px] font-semibold bg-[#FFF3D6] text-[#8A6212] px-2 py-1 rounded-full">🏆 {s.prs}</span>}
-                  {s.newNotes.length > 0 && <span title="Recado novo" className="text-[11px] font-semibold bg-blush text-rose-deep px-2 py-1 rounded-full">💬 {s.newNotes.length}</span>}
+                  {s.newNotes.length > 0 && <span className="text-[12px] font-semibold text-rose-deep">{s.newNotes.length === 1 ? 'recado novo' : `${s.newNotes.length} recados`}</span>}
                 </div>
               </div>
               <WeekDots week={s.week} small />
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[[s.workoutsWeek, 'treinos'], [s.setsWeek, 'séries'], [`${s.streak}`, s.streak === 1 ? 'semana seguida' : 'semanas seguidas']].map(([v, l]) => (
-                  <div key={l} className="bg-cream rounded-xl py-2"><div className="font-semibold tabular-nums">{v}</div><div className="text-[10px] text-muted leading-tight">{l}</div></div>
+              <div className="grid grid-cols-3 divide-x divide-line border-y border-line py-3">
+                {[[s.workoutsWeek, s.workoutsWeek === 1 ? 'treino' : 'treinos'], [s.setsWeek, 'séries'], [s.prs, s.prs === 1 ? 'recorde' : 'recordes']].map(([v, l], n) => (
+                  <div key={l} className={n ? 'pl-3' : ''}><div className="font-num text-[26px] leading-none">{v}</div><div className="text-[11px] text-muted mt-1">{l}</div></div>
                 ))}
               </div>
               <div>
@@ -208,12 +209,12 @@ export function StudentProgress({ c, days, act, cardio }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Kpi tone="bg-plum text-cream" label="Último treino" value={s.last ? (daysBetween(s.last, today) === 0 ? 'Hoje' : fmt(s.last)) : '—'} sub={s.status.label} />
-        <Kpi label="Treinos no mês" value={workoutsMonth} sub={`${doneMonth.length} séries`} />
-        <Kpi label="Sequência" value={s.streak} sub={s.streak === 1 ? 'semana seguida' : 'semanas seguidas'} />
-        <Kpi label="Carga no mês" value={kgMonth >= 1000 ? `${f1(kgMonth / 1000)} t` : `${f1(kgMonth)}`} sub={kgMonth >= 1000 ? 'toneladas levantadas' : 'kg levantados'} />
-      </div>
+      <KpiRow>
+        <Kpi label="último treino" value={s.last ? (daysBetween(s.last, today) === 0 ? 'Hoje' : fmt(s.last)) : '—'} sub={s.status.label} />
+        <Kpi label={`treinos no mês · ${doneMonth.length} séries`} value={workoutsMonth} />
+        <Kpi label={s.streak === 1 ? 'semana seguida' : 'semanas seguidas'} value={s.streak} />
+        <Kpi label={kgMonth >= 1000 ? 'toneladas no mês' : 'kg no mês'} value={kgMonth >= 1000 ? f1(kgMonth / 1000) : f1(kgMonth)} />
+      </KpiRow>
 
       <div className="flex flex-wrap gap-4 items-start">
         <Card className="flex-[1_1_300px] flex flex-col gap-3">
@@ -232,7 +233,7 @@ export function StudentProgress({ c, days, act, cardio }) {
           {records.length ? records.slice(0, 6).map((r) => (
             <div key={r.e.id} className="flex items-center gap-3 border-t border-line pt-2 first-of-type:border-0 first-of-type:pt-0">
               <div className="flex-1 min-w-0"><div className="text-sm font-semibold truncate">{r.e.name}</div><div className="text-xs text-muted">{fmt(r.date)}{r.gain > 0 ? ` · +${f1(r.gain)} kg desde o início` : ''}</div></div>
-              {r.fresh && <span className="text-[11px] font-semibold bg-[#FFF3D6] text-[#8A6212] px-2 py-0.5 rounded-full">🏆 nova</span>}
+              {r.fresh && <span className="text-[12px] font-semibold text-rose-deep">nova</span>}
               <div className="font-serif text-xl tabular-nums">{f1(r.kg)}<span className="text-xs text-muted font-sans"> kg</span></div>
             </div>
           )) : <p className="text-sm text-muted">Os recordes aparecem quando ela registrar as cargas.</p>}

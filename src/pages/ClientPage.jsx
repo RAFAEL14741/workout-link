@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import { client, videoSource } from '../lib/api.js'
-import { Icon, Logo, BRAND, STR } from '../components/ui.jsx'
+import { Icon, BRAND, STR } from '../components/ui.jsx'
 import { TabBar, CardioTab, ProgressTab, L } from './ClientTabs.jsx'
 import { Trophy } from '@phosphor-icons/react'
 import { useClientManifest, SyncChip, InstallCard } from '../components/AppMode.jsx'
@@ -134,6 +134,8 @@ export default function ClientPage() {
   if (plan === null) return <Center>{t.notFound}</Center>
 
   const first = plan.name.split(' ')[0]
+  // "Treino A · Pernas" → small "Treino A", big "Pernas" (fits one line in Bodoni)
+  const titleParts = (day?.title || '').split('·').map((x) => x.trim())
 
   return (
     <div className="min-h-dvh bg-ground text-plum">
@@ -151,37 +153,37 @@ export default function ClientPage() {
       </AnimatePresence>
 
       <div className="mx-auto max-w-[480px] pb-32">
-        <header className="bg-plum text-cream px-5 pt-[max(20px,env(safe-area-inset-top))] pb-7 rounded-b-[32px]">
+        <header className={`bg-plum text-cream px-5 pt-[max(18px,env(safe-area-inset-top))] border-b border-gold/60 ${tab === 0 ? 'pb-6' : 'pb-5'}`}>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <Logo size={34} />
-              <span className="font-semibold text-[15px]">{BRAND.name}</span>
-            </div>
-            <button onClick={switchLang} aria-label="Language / Idioma" className="relative flex text-xs font-semibold rounded-full bg-plum-2 p-1">
-              {['pt', 'en'].map((l) => (
-                <span key={l} className={`relative z-10 w-9 h-7 flex items-center justify-center transition-colors ${lang === l ? 'text-plum' : 'text-mist'}`}>
-                  {lang === l && <motion.span layoutId="lang-pill" transition={SPRING} className="absolute inset-0 -z-10 rounded-full bg-rose" />}
-                  {l.toUpperCase()}
+            <img src={`${import.meta.env.BASE_URL}brand/wordmark-ivory.svg`} alt={BRAND.name} className="h-11 w-auto -ml-2.5 -my-1" />
+            <button onClick={switchLang} aria-label="Language / Idioma" className="h-11 px-1 flex items-center gap-1.5 text-[13px] font-semibold tracking-wide">
+              {['pt', 'en'].map((l, i) => (
+                <span key={l} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-plum-3">/</span>}
+                  <span className={`relative pb-0.5 transition-colors ${lang === l ? 'text-cream' : 'text-mist/70'}`}>
+                    {l.toUpperCase()}
+                    {lang === l && <motion.span layoutId="lang-line" transition={SPRING} className="absolute -bottom-0.5 inset-x-0 h-px bg-gold" />}
+                  </span>
                 </span>
               ))}
             </button>
           </div>
-          <div className="mt-6 flex items-end justify-between gap-4">
+          {tab === 0 && <div className="mt-5 flex items-end justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-[15px] text-mist">{tab === 0 ? t.hi(first) : first}</div>
+              <div className="text-[15px] text-mist">{t.hi(first)} {titleParts[1] ? titleParts[0] : ''}</div>
               <AnimatePresence mode="wait">
-                <motion.h1 key={tab + (day?.id || 'x')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: IOS }}
-                  className="font-serif text-[38px] leading-[1.05] tracking-tight mt-1">{tab === 0 ? (day?.title || '—') : L[lang].tabs[tab]}</motion.h1>
+                <motion.h1 key={day?.id || 'x'} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: IOS }}
+                  className="font-serif text-[44px] leading-[1.02] mt-1">{titleParts[1] || titleParts[0] || '—'}</motion.h1>
               </AnimatePresence>
             </div>
-            {tab === 0 && <div className="relative shrink-0" role="img" aria-label={`${t.ringLabel}: ${stats.done} ${t.of} ${stats.total}`}>
+            <div className="relative shrink-0" role="img" aria-label={`${t.ringLabel}: ${stats.done} ${t.of} ${stats.total}`}>
               <Ring pct={stats.pct} size={84} stroke={10} dark />
               <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
                 <span className="text-[22px] font-semibold tabular-nums">{Math.round(stats.pct * 100)}<span className="text-xs">%</span></span>
               </div>
-            </div>}
-          </div>
-          <div className="mt-3 min-h-7 flex items-center justify-between gap-2 flex-wrap">
+            </div>
+          </div>}
+          <div className={`flex items-center justify-between gap-2 flex-wrap ${tab === 0 ? 'mt-3 min-h-7' : ''}`}>
             {tab === 0 && <span className="text-[13px] text-[#E3D3DE]">{t.setsDone(stats.done, stats.total)}</span>}
             <SyncChip lang={lang} onSynced={loadProg} />
           </div>

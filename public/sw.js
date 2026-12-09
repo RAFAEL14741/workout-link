@@ -3,7 +3,7 @@
 // - /assets/* (hashed, never change): cache first
 // - icons, logo, Google Fonts, YouTube thumbnails: show cached, refresh in background
 // Supabase data is NOT cached here; the app caches it itself (src/lib/api.js).
-const V = 'wl-v1'
+const V = 'wl-v3'
 const SCOPE = new URL(self.registration.scope)
 const SHELL = new URL('index.html', SCOPE).href
 
@@ -17,6 +17,11 @@ self.addEventListener('install', (e) => {
     const html = await res.clone().text()
     await c.put(SHELL, res)
     const files = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => new URL(m[1], SCOPE).href)
+    // fonts are linked from INSIDE the CSS, not index.html: read each CSS file for url(...) too
+    for (const f of files.filter((x) => x.endsWith('.css'))) {
+      const css = await (await fetch(f)).text()
+      for (const m of css.matchAll(/url\(["']?([^"')]+\.(?:woff2?|ttf|svg|png|jpg|webp))["']?\)/g)) files.push(new URL(m[1], f).href)
+    }
     await c.addAll([...new Set(files)])
   })().catch(() => {}))
 })
@@ -40,14 +45,15 @@ self.addEventListener('fetch', (e) => {
         if (res.status < 500 && (res.headers.get('content-type') || '').includes('text/html')) c.put(SHELL, res.clone())
         return res
       } catch {
-        return (await c.match(SHELL)) || Response.error()
+        return (await c.match(SHELL, { ignoreVary: true })) || Response.error()
       }
     })())
     return
   }
 
   if (u.origin === SCOPE.origin && u.pathname.startsWith(SCOPE.pathname + 'assets/')) {
-    e.respondWith(caches.open(V).then(async (c) => (await c.match(r)) || fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()); return res })))
+    // ignoreVary: hosts that send `Vary: Origin` made module scripts miss the cache → blank page offline
+    e.respondWith(caches.open(V).then(async (c) => (await c.match(r, { ignoreVary: true })) || fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()); return res })))
     return
   }
 
@@ -55,7 +61,7 @@ self.addEventListener('fetch', (e) => {
     /^(fonts\.googleapis\.com|fonts\.gstatic\.com|i\.ytimg\.com)$/.test(u.hostname)
   if (swr) {
     e.respondWith(caches.open(V).then(async (c) => {
-      const hit = await c.match(r)
+      const hit = await c.match(r, { ignoreVary: true })
       const net = fetch(r).then((res) => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res }).catch(() => hit)
       return hit || net
     }))

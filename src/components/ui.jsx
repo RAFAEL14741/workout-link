@@ -14,7 +14,7 @@ export const Icon = {
 }
 
 // Coach brand — swap NAME and drop a logo at /public/logo.png when she sends it
-export const BRAND = { name: import.meta.env.VITE_COACH_NAME || 'Sua Coach', logo: `${import.meta.env.BASE_URL}logo.png` }
+export const BRAND = { name: import.meta.env.VITE_COACH_NAME || 'Jhennyffer Rodrigues', logo: `${import.meta.env.BASE_URL}logo.png` }
 
 export function Logo({ size = 40, dark = true }) {
   // logo.png first; the letter only shows if the image is missing (used to show both side by side)
