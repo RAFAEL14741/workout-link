@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { CloudSlash, CloudCheck, ArrowsClockwise, Export, PlusSquare, X, DeviceMobile, Compass } from '@phosphor-icons/react'
 import { onSync, flush } from '../lib/api.js'
+import { BRAND } from './ui.jsx'
 
 const IOS = [0.32, 0.72, 0, 1]
 const T = {
@@ -41,7 +42,7 @@ export function useClientManifest(name) {
     const base = location.origin + import.meta.env.BASE_URL
     const start = location.origin + location.pathname.replace(/\/$/, '')
     const m = {
-      id: start, name: `Treino · ${name}`, short_name: 'Meu Treino', start_url: start, scope: base,
+      id: start, name: `${name} · ${BRAND.title}`, short_name: 'Jhennyffer PT', start_url: start, scope: base,
       display: 'standalone', orientation: 'portrait', background_color: '#F5EFF1', theme_color: '#2A1A2B', lang: 'pt-BR',
       icons: [
         { src: `${base}icon-192.png`, sizes: '192x192', type: 'image/png' },
@@ -52,7 +53,7 @@ export function useClientManifest(name) {
     let link = document.querySelector('link[rel="manifest"]')
     if (!link) { link = document.createElement('link'); link.rel = 'manifest'; document.head.appendChild(link) }
     link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m))
-    document.title = `Treino · ${name}`
+    document.title = `Treino de ${name} · ${BRAND.title}`
   }, [name])
 }
 

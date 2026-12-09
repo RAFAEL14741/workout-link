@@ -33,7 +33,7 @@ function Login() {
   return (
     <div className="min-h-dvh flex items-center justify-center p-6 bg-plum">
       <form onSubmit={submit} className="w-full max-w-sm bg-cream rounded-3xl p-7 flex flex-col gap-4">
-        <div className="flex items-center gap-3"><Logo size={44} dark={false} /><span className="font-serif text-xl font-semibold">{BRAND.name}</span></div>
+        <div className="flex items-center gap-3"><Logo size={44} dark={false} /><span className="leading-tight"><span className="block font-serif text-xl font-semibold">{BRAND.name}</span><span className="block text-[13px] text-muted">Personal Trainer</span></span></div>
         <h1 className="font-serif text-3xl">Entrar</h1>
         <label className="flex flex-col gap-1 text-sm font-medium">E-mail
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 rounded-xl border border-line bg-white px-3 font-normal outline-none focus:border-rose" />

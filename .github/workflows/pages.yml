@@ -29,6 +29,7 @@ jobs:
           VITE_SUPABASE_URL: https://lhvdwsyzqfkacftcnxqq.supabase.co
           VITE_SUPABASE_KEY: sb_publishable_FjsNGS0T_q98IcespdVBWA_pXGWceys
           VITE_COACH_NAME: Jhennyffer Rodrigues
+          VITE_SITE_URL: https://jhennyffer-rodrigues.netlify.app
       # Single-page app: unknown paths (/w/abc) load the app instead of a 404 page
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
