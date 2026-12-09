@@ -143,3 +143,10 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - Real-account test on live Supabase (Chrome, her login, test student "Teste Claude"): create student, add exercise (name saves when the field loses focus), client link shows plan, log set (20 kg x10, "Tudo sincronizado"), coach dashboard shows "Treinou hoje" + 1/3 KPI, records + calendar, tap-a-day sheet (Série 1 20 kg x10), archive (old link = "Esse link não funciona mais", history kept), restore (new link, history kept), archive again + APAGAR delete. DB check after: 0 test rows, 0 leftover set_logs. Rafael + Angelina (real students) untouched.
 - NOT yet done on a real iPhone: install card/home-screen app, rest-timer sound, WhatsApp in-app browser, cardio logging on live. Do with Rafael's phone.
 - Still open: soft-delete exercises (removing an exercise still cascades its set history).
+
+## Chat 7 (Dec 9) — optimize + video upload
+- Shipped (fd75d52): coach can upload from gallery or record per exercise (src/lib/videoUpload.js, bucket `exercise-videos`, 50 MB cap, mediabunny shrinks to 720p H.264 + poster). Clients play it with poster. Videos are deleted on replace/remove/delete exercise/day/student.
+- Perf: Coach page lazy-loaded, vendor chunks split, `public/_headers` (immutable assets), SW cache `wl-v4`.
+- Flow tests fixed (were stale, not app bugs): day switcher is role=tab; add-student input exists in sidebar + mobile (use visible); archive section stays open between steps. Now 24/24 green.
+- NOT verified: real upload on live site (needs coach login on the Mac Chrome), iPhone Safari (HEVC .mov, audio encode may be unavailable → silent video), WhatsApp in-app browser.
+- Next: sign in as coach on live site, add a test student, upload a short clip, open the client link, delete the test student.
