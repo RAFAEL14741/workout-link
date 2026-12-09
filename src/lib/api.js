@@ -22,13 +22,15 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toStri
 const by = (k) => (a, b) => a[k] - b[k]
 
 // ---------------- demo store ----------------
-const DKEY = 'workout-link-demo-v4'
+const DKEY = 'workout-link-demo-v5'
 function seed() {
   const c = { id: 'c1', name: 'Mariana', slug: 'demo', cardio_goal_min: 150, created_at: new Date().toISOString() }
   const days = [
     { id: 'd1', client_id: 'c1', title: 'Treino A · Pernas', position: 0 },
     { id: 'd2', client_id: 'c1', title: 'Treino B · Superiores', position: 1 },
-    { id: 'd3', client_id: 'c1', title: 'Treino C · Glúteos', position: 2 },
+    { id: 'd3', client_id: 'c1', title: 'Treino C- Glúteo + posteriores', position: 2 },
+    { id: 'd4', client_id: 'c1', title: 'Treino D- Costas + bíceps e tríceps', position: 3 },
+    { id: 'd5', client_id: 'c1', title: 'Treino E- glúteo', position: 4 },
   ]
   const ex = (id, day_id, position, name, sets, reps, rest, note, video_url = '') =>
     ({ id, day_id, position, name, sets, reps, rest, note, video_url })
@@ -39,6 +41,8 @@ function seed() {
     ex('e4', 'd2', 0, 'Desenvolvimento com halteres', 3, '10', '60 s', 'Abdômen firme, sem arquear as costas'),
     ex('e5', 'd2', 1, 'Puxada alta', 3, '12', '60 s', 'Puxe até o topo do peito'),
     ex('e6', 'd3', 0, 'Elevação pélvica', 4, '10', '90 s', 'Contraia 1 segundo lá em cima'),
+    ex('e7', 'd3', 1, 'Afundo no smith com peso (vai 12 passos e volta) bem longo', 4, '10/15 cada perna', '90 s', 'Na passada deixe o tronco o mais reto possível, e desça o máximo (sem bater o joelho no chão)'),
+    ex('e8', 'd4', 0, 'Leg press', 12, '10/20-25', '60 s', 'Coloque o maior peso que você consiga fazer sem perder a amplitude.'),
   ]
   const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) } // LOCAL date
   const set_logs = [40, 42.5, 45, 45, 47.5].flatMap((kg, i) =>

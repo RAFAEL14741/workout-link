@@ -38,6 +38,7 @@ export default function ClientPage() {
   const [rest, setRest] = useState(null) // { name, total, endsAt }
   const [compact, setCompact] = useState(false)
   const [tab, setTab] = useState(0)
+  const tabsRef = useRef(null)
   const [prog, setProg] = useState(null)
   const [pr, setPr] = useState(null)
   const loadProg = useCallback(() => client.getProgress(slug).then(setProg).catch(() => {}), [slug])
@@ -133,12 +134,14 @@ export default function ClientPage() {
     catch { setErr(t.offline) }
   }
 
+  useEffect(() => { const el = tabsRef.current?.querySelector('[aria-selected="true"]'); el?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }, [di, tab])
+
   if (plan === undefined) return <Center><motion.div className="w-10 h-10 rounded-full border-[3px] border-line-2 border-t-rose-deep" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }} aria-label={t.loading} /></Center>
   if (plan === null) return <Center>{t.notFound}</Center>
 
   const first = plan.name.split(' ')[0]
   // "Treino A · Pernas" → small "Treino A", big "Pernas" (fits one line in Bodoni)
-  const titleParts = (day?.title || '').split('·').map((x) => x.trim())
+  const titleParts = splitTitle(day?.title)
 
   return (
     <div className="min-h-dvh bg-ground text-plum">
@@ -176,7 +179,7 @@ export default function ClientPage() {
               <div className="text-[15px] text-mist">{t.hi(first)} {titleParts[1] ? titleParts[0] : ''}</div>
               <AnimatePresence mode="wait">
                 <motion.h1 key={day?.id || 'x'} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: IOS }}
-                  className="font-serif text-[44px] leading-[1.02] mt-1">{titleParts[1] || titleParts[0] || '—'}</motion.h1>
+                  className={`font-serif leading-[1.04] mt-1 break-words ${((titleParts[1] || titleParts[0] || '').length > 22) ? 'text-[32px]' : ((titleParts[1] || titleParts[0] || '').length > 13) ? 'text-[38px]' : 'text-[44px]'}`}>{titleParts[1] || titleParts[0] || '—'}</motion.h1>
               </AnimatePresence>
             </div>
             <div className="relative shrink-0" role="img" aria-label={`${t.ringLabel}: ${stats.done} ${t.of} ${stats.total}`}>
@@ -194,12 +197,12 @@ export default function ClientPage() {
 
         {tab === 0 && days.length > 1 && !finished && (
           <div className="px-5 pt-5">
-            <div role="tablist" className="flex bg-[#EADDE2] rounded-[11px] p-[3px]">
+            <div role="tablist" ref={tabsRef} className="flex gap-1.5 overflow-x-auto snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-5 px-5 pb-1">
               {days.map((d, i) => (
                 <button key={d.id} role="tab" aria-selected={i === di} onClick={() => pickDay(i)}
-                  className={`relative flex-1 h-9 text-[13px] font-semibold rounded-[9px] transition-colors ${i === di ? 'text-plum' : 'text-muted'}`}>
-                  {i === di && <motion.span layoutId="day-pill" transition={SPRING} className="absolute inset-0 rounded-[9px] bg-white shadow-[0_3px_8px_rgba(42,26,43,.12),0_1px_1px_rgba(42,26,43,.06)]" />}
-                  <span className="relative">{d.title.split('·')[0].trim()}</span>
+                  className={`relative shrink-0 snap-start h-10 px-4 text-[14px] font-semibold rounded-full whitespace-nowrap transition-colors ${i === di ? 'text-cream' : 'text-muted bg-[#EADDE2]'}`}>
+                  {i === di && <motion.span layoutId="day-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-plum shadow-[0_3px_8px_rgba(42,26,43,.18)]" />}
+                  <span className="relative">{splitTitle(d.title)[0]}</span>
                 </button>
               ))}
             </div>
@@ -315,10 +318,10 @@ function ExerciseCard({ e, idx, logs, t, h, lang, onToggle, onKg, onPersist, onD
                 const cur = logs[key] || { kg: '', done: false }
                 const ghost = (() => { for (let p = s - 1; p >= 1; p--) { const k = logs[`${e.id}-${p}`]?.kg; if (k) return k } return '' })()
                 return (
-                  <div key={s} className="relative flex items-center gap-3 h-[60px] px-2 rounded-[16px]">
+                  <div key={s} className="relative flex items-center gap-2 min-h-[60px] py-2 px-2 rounded-[16px]">
                     <motion.div aria-hidden="true" className="absolute inset-0 rounded-[16px] bg-blush" initial={false} animate={{ opacity: cur.done ? 1 : 0 }} transition={{ duration: 0.25 }} />
-                    <span className="relative w-14 text-[15px] text-muted">{t.set} {s}</span>
-                    <label className="relative flex-1 flex items-baseline gap-1 h-11 px-3 rounded-[12px] bg-ground focus-within:ring-2 focus-within:ring-rose">
+                    <span className="relative w-[50px] shrink-0 text-[14px] text-muted leading-tight">{t.set} {s}</span>
+                    <label className="relative flex-1 min-w-0 flex items-baseline gap-1 h-11 px-3 rounded-[12px] bg-ground focus-within:ring-2 focus-within:ring-rose">
                       <input inputMode="decimal" value={cur.kg ?? ''} placeholder={ghost || '—'} aria-label={`${t.set} ${s} ${t.kg}`}
                         onFocus={(ev) => ev.target.select()}
                         onChange={(ev) => onKg(key, ev.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
@@ -326,7 +329,7 @@ function ExerciseCard({ e, idx, logs, t, h, lang, onToggle, onKg, onPersist, onD
                         className="w-full self-center bg-transparent outline-none text-[17px] font-semibold placeholder:text-line-2 placeholder:font-normal" />
                       <span className="self-center text-[13px] text-muted">{t.kg}</span>
                     </label>
-                    <span className="relative w-10 text-center text-[15px] text-plum-3 tabular-nums">×{e.reps}</span>
+                    {String(e.reps).length <= 7 && <span className="relative shrink-0 text-center text-[14px] text-plum-3 tabular-nums whitespace-nowrap">×{e.reps}</span>}
                     <CheckButton on={cur.done} label={`${t.set} ${s}`} onClick={() => onToggle(e, s)} />
                   </div>
                 )
@@ -405,6 +408,14 @@ function RestIsland({ rest, t, onAdd, onClose }) {
   )
 }
 
+// "Treino A · Pernas", "Treino A- Quadríceps", "Treino A - Pernas" → ['Treino A', 'Pernas']; anything else stays whole
+function splitTitle(title = '') {
+  const m = title.match(/^((?:treino|workout|dia|day)\s+\S{1,3}?)\s*[·–:-]\s*(.+)$/i)
+  if (m) return [m[1].trim(), m[2].trim()]
+  const parts = title.split('·').map((x) => x.trim())
+  return parts
+}
+
 function DemoSheet({ e, t, onClose }) {
   const vs = videoSource(e.video_url)
   useEffect(() => {
@@ -415,25 +426,28 @@ function DemoSheet({ e, t, onClose }) {
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={e.name}>
       <motion.div className="absolute inset-0 bg-plum/45 backdrop-blur-[6px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} onClick={onClose} />
-      <motion.div drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.6 }}
-        onDragEnd={(_, info) => { if (info.offset.y > 120 || info.velocity.y > 600) onClose() }}
+      <motion.div
         initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.45, ease: IOS }}
-        className="absolute bottom-0 inset-x-0 mx-auto max-w-[480px] max-h-[92dvh] overflow-y-auto bg-plum text-cream rounded-t-[30px] pb-[max(24px,env(safe-area-inset-bottom))]">
-        <div className="sticky top-0 z-10 flex justify-center pt-2.5 pb-2"><span className="w-10 h-[5px] rounded-full bg-white/25" /></div>
+        className="absolute bottom-0 inset-x-0 mx-auto max-w-[480px] max-h-[88dvh] overflow-y-auto overscroll-contain bg-plum text-cream rounded-t-[30px] pb-[calc(max(24px,env(safe-area-inset-bottom))+72px)]">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-3 pt-2.5 pb-2 bg-plum/95 backdrop-blur">
+          <span className="w-11" />
+          <span className="w-10 h-[5px] rounded-full bg-white/25" />
+          <button onClick={onClose} aria-label={t.back} className="w-11 h-11 -mt-1 rounded-full bg-white/10 flex items-center justify-center text-cream text-[22px] leading-none">×</button>
+        </div>
         <div className="px-4">
-          <div className="relative aspect-[4/5] max-h-[56dvh] w-full rounded-[22px] overflow-hidden bg-plum-2 flex items-center justify-center">
+          <div className={`relative w-full ${vs ? 'aspect-[4/5] max-h-[44dvh]' : 'h-40'}`}><div className="absolute inset-0 rounded-[22px] overflow-hidden bg-plum-2 flex items-center justify-center">
             {vs?.kind === 'youtube' && <iframe src={vs.src} title={e.name} className="absolute inset-0 w-full h-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />}
             {vs?.kind === 'file' && <video src={vs.src} poster={vs.thumb} preload="metadata" className="absolute inset-0 w-full h-full object-contain" controls playsInline loop autoPlay muted />}
             {!vs && <span className="text-mist text-[15px] flex items-center gap-2"><Icon.video /> {t.noVideo}</span>}
-          </div>
+          </div></div>
         </div>
         <div className="px-5 pt-5 flex flex-col gap-4">
-          <h2 className="font-serif text-[32px] leading-tight tracking-tight">{e.name}</h2>
+          <h2 className={`font-serif leading-tight tracking-tight break-words ${e.name.length > 28 ? 'text-[26px]' : 'text-[32px]'}`}>{e.name}</h2>
           <div className="grid grid-cols-3 gap-2">
             {[[t.sets, e.sets], [t.reps, e.reps], [t.rest, e.rest]].map(([k, v]) => (
               <div key={k} className="bg-[#36243A] rounded-[16px] p-3">
                 <div className="text-[13px] text-mist">{k}</div>
-                <div className="text-[22px] font-semibold tabular-nums">{v}</div>
+                <div className={`font-semibold tabular-nums break-words leading-tight ${String(v).length > 6 ? 'text-[16px] pt-1' : 'text-[22px]'}`}>{v}</div>
               </div>
             ))}
           </div>
@@ -461,7 +475,7 @@ function Celebrate({ t, stats, onBack }) {
         {items.map(([v, k], i) => (
           <motion.div key={k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 + i * 0.08, duration: 0.4, ease: IOS }}
             className="bg-ground rounded-[16px] py-3">
-            <div className="text-[22px] font-semibold tabular-nums">{v}</div>
+            <div className={`font-semibold tabular-nums break-words leading-tight ${String(v).length > 6 ? 'text-[16px] pt-1' : 'text-[22px]'}`}>{v}</div>
             <div className="text-[12px] text-muted">{k}</div>
           </motion.div>
         ))}
