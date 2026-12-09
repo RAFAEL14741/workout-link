@@ -18,7 +18,7 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toStri
 const by = (k) => (a, b) => a[k] - b[k]
 
 // ---------------- demo store ----------------
-const DKEY = 'workout-link-demo-v3'
+const DKEY = 'workout-link-demo-v4'
 function seed() {
   const c = { id: 'c1', name: 'Mariana', slug: 'demo', cardio_goal_min: 150, created_at: new Date().toISOString() }
   const days = [
@@ -36,7 +36,7 @@ function seed() {
     ex('e5', 'd2', 1, 'Puxada alta', 3, '12', '60 s', 'Puxe até o topo do peito'),
     ex('e6', 'd3', 0, 'Elevação pélvica', 4, '10', '90 s', 'Contraia 1 segundo lá em cima'),
   ]
-  const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
+  const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) } // LOCAL date
   const set_logs = [40, 42.5, 45, 45, 47.5].flatMap((kg, i) =>
     [1, 2].map((s) => ({ id: uid(), client_id: 'c1', exercise_id: 'e1', set_no: s, kg, done: true, log_date: past((5 - i) * 3), updated_at: past((5 - i) * 3) + 'T07:10:00Z' })))
   const client_notes = [{ id: 'n1', client_id: 'c1', day_id: 'd1', body: 'Senti o joelho no afundo, fiz com menos peso.', created_at: past(3) + 'T07:40:00Z' }]
@@ -47,7 +47,17 @@ function seed() {
     { id: uid(), client_id: 'c1', log_date: past(9), kind: 'esteira', minutes: 25, distance_km: 3.4, calories: 230, avg_hr: 148, rpe: 6, note: '' },
     { id: uid(), client_id: 'c1', log_date: past(13), kind: 'corrida', minutes: 30, distance_km: 4.3, calories: 300, avg_hr: 155, rpe: 7, note: '' },
   ]
-  return { clients: [c], days, exercises, set_logs, client_notes, cardio_logs }
+  // two more demo students so the coach overview looks real: one on fire, one gone quiet
+  const c2 = { id: 'c2', name: 'Beatriz Souza', slug: 'demo-b', cardio_goal_min: 120, created_at: past(40) + 'T12:00:00Z' }
+  const c3 = { id: 'c3', name: 'Camila Rocha', slug: 'demo-c', cardio_goal_min: 150, created_at: past(60) + 'T12:00:00Z' }
+  days.push({ id: 'd4', client_id: 'c2', title: 'Treino A · Full body', position: 0 }, { id: 'd5', client_id: 'c3', title: 'Treino A · Pernas', position: 0 })
+  exercises.push(ex('e7', 'd4', 0, 'Leg press', 4, '12', '90 s', ''), ex('e8', 'd4', 1, 'Supino com halteres', 3, '10', '60 s', ''), ex('e9', 'd5', 0, 'Agachamento sumô', 4, '10', '90 s', ''))
+  for (const [n, kg] of [[0, 120], [2, 120], [4, 110], [7, 110], [9, 100], [12, 100]])
+    for (const s of [1, 2, 3]) set_logs.push({ id: uid(), client_id: 'c2', exercise_id: 'e7', set_no: s, kg, done: true, log_date: past(n), updated_at: past(n) + 'T18:00:00Z' })
+  for (const n of [11, 15, 19]) for (const s of [1, 2]) set_logs.push({ id: uid(), client_id: 'c3', exercise_id: 'e9', set_no: s, kg: 20, done: true, log_date: past(n), updated_at: past(n) + 'T08:00:00Z' })
+  client_notes.push({ id: 'n2', client_id: 'c2', day_id: 'd4', body: 'Bati 120 no leg press!! 🔥', created_at: new Date(Date.now() - 2 * 3600e3).toISOString() })
+  cardio_logs.push({ id: uid(), client_id: 'c2', log_date: past(1), kind: 'esteira', minutes: 30, distance_km: 3, calories: 220, avg_hr: 140, rpe: 6, note: '' })
+  return { clients: [c, c2, c3], days, exercises, set_logs, client_notes, cardio_logs }
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || seed() } catch { return seed() } }
 const save = (s) => { try { localStorage.setItem(DKEY, JSON.stringify(s)) } catch { /* private mode */ } }
@@ -117,6 +127,17 @@ export const coach = {
   async setCardioGoal(clientId, min) {
     if (DEMO) return demo((s) => { s.clients.find((c) => c.id === clientId).cardio_goal_min = min })
     must(await supabase.from('clients').update({ cardio_goal_min: min }).eq('id', clientId))
+  },
+  // Everything the overview needs for ALL students in one go (last 60 days). RLS keeps it to her own students.
+  async getOverview() {
+    if (DEMO) return demo((s) => ({ logs: s.set_logs, cardio: s.cardio_logs || [], notes: s.client_notes }))
+    const since = new Date(); since.setDate(since.getDate() - 60); const d = since.toISOString().slice(0, 10)
+    const [logs, cardio, notes] = await Promise.all([
+      supabase.from('set_logs').select('client_id, exercise_id, log_date, kg, done').gte('log_date', d).then(must),
+      supabase.from('cardio_logs').select('client_id, log_date, minutes').gte('log_date', d).then(must),
+      supabase.from('client_notes').select('id, client_id, body, created_at').gte('created_at', d).order('created_at', { ascending: false }).limit(100).then(must),
+    ])
+    return { logs, cardio, notes }
   },
   async getActivity(clientId) {
     if (DEMO) return demo((s) => ({

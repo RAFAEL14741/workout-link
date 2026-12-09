@@ -1,3 +1,4 @@
+import { useState } from 'react'
 // Small shared bits: icons, brand mark, strings
 export const Icon = {
   check: (p) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
@@ -16,11 +17,13 @@ export const Icon = {
 export const BRAND = { name: import.meta.env.VITE_COACH_NAME || 'Sua Coach', logo: `${import.meta.env.BASE_URL}logo.png` }
 
 export function Logo({ size = 40, dark = true }) {
+  // logo.png first; the letter only shows if the image is missing (used to show both side by side)
+  const [ok, setOk] = useState(true)
   return (
-    <span className={`inline-flex items-center justify-center rounded-xl overflow-hidden font-serif font-semibold ${dark ? 'bg-plum-2 text-rose' : 'bg-blush text-rose-deep'}`}
+    <span className={`inline-flex items-center justify-center rounded-xl overflow-hidden font-serif font-semibold shrink-0 ${dark ? 'bg-plum-2 text-rose' : 'bg-blush text-rose-deep'}`}
       style={{ width: size, height: size, fontSize: size * 0.45 }}>
-      <img src={BRAND.logo} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.remove() }} />
-      <span aria-hidden="true">{BRAND.name.charAt(0)}</span>
+      {ok ? <img src={BRAND.logo} alt="" className="w-full h-full object-cover" onError={() => setOk(false)} />
+        : <span aria-hidden="true">{BRAND.name.charAt(0)}</span>}
     </span>
   )
 }

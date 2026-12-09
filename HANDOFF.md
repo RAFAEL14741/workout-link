@@ -100,3 +100,13 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - BLOCKED: Flow is STILL at the free usage limit (Dec 8 ~7:30 pm, not charged). Prompts ready on the PC: `flow-bridge/jr-symbol2-prompts.json` (s2-jr-mono, s2-jr-bold, s2-figure, s2-lotus, s2-flame); run `jr-symbol2-job.ps1` (delete `STOP-jr` first) when the limit resets.
 - FIXED flow-bridge bug: a failed gen saved OLD lazy-loaded tiles from the previous project (happened twice, saved FMA kitchens as "monogram"). jr-logo.mjs now stops on new "usage limit"/"Failed" text and saves nothing if the new tile count isn't exactly 2.
 - NEXT: Flow round when the limit resets → pick a symbol (the JR code monogram is the safe default) → put it in the app (public/logo.png, icons, VITE_COACH_NAME).
+
+## Chat 3 (Dec 8 night): logo IN the app + dashboard reorganized
+- Logo live: JR v2 = public/logo.png, icon-192/512, maskable, apple-touch-icon, favicon.svg (gold on plum). Wordmark A = public/brand/wordmark-ivory.svg (sidebar + phone top bar). VITE_COACH_NAME = "Jhennyffer Rodrigues" in pages.yml.
+- Coach dashboard rebuilt (src/pages/CoachHome.jsx + Coach.jsx):
+  - Home "Visão geral": greeting, 4 KPIs (trained this week x/y, workouts, PRs this week, need attention), "Mande uma mensagem" list (4+ days without training) with WhatsApp nudge, student cards (status dot green ≤3d / amber 4–7 / red 7+, week dots, workouts/sets/streak, cardio bar, 🏆/💬 badges), recent notes.
+  - Student page tabs: Progresso (KPIs, 5-week calendar, records with real-PR logic, load chart, cardio, notes) | Plano de treino (old editor, full width).
+  - Phone: sidebar hidden, sticky plum top bar with wordmark + student chips.
+  - api.js: coach.getOverview() = one fetch for all students (set_logs, cardio, notes, 60 days, RLS). Demo seed has 3 students (demo key v4).
+- Bugs fixed: (1) notes used UTC date (created_at.slice) → evening notes showed as tomorrow; now localDay(). (2) demo seed past() used UTC. (3) Logo showed image AND fallback letter. (4) "new record" badge when she only repeated her old best.
+- Checked with Playwright 1440×900 + 390×844, 0 console errors. Not yet checked on the live Supabase data (needs her login).

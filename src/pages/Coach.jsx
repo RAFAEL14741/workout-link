@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { coach, supabase, DEMO, videoSource } from '../lib/api.js'
 import { Icon, Logo, BRAND } from '../components/ui.jsx'
+import { Overview, StudentProgress, studentStats, ago, first, localDay } from './CoachHome.jsx'
+
+const WORDMARK = `${import.meta.env.BASE_URL}brand/wordmark-ivory.svg`
 
 export default function Coach() {
   const [session, setSession] = useState(DEMO ? 'demo' : undefined)
@@ -47,16 +50,27 @@ function Login() {
 
 function Dashboard() {
   const [clients, setClients] = useState([])
-  const [sel, setSel] = useState(null)
+  const [sel, setSel] = useState('home')
+  const [ov, setOv] = useState(null)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [err, setErr] = useState('')
 
   const loadClients = useCallback(async () => {
-    try { const cs = await coach.listClients(); setClients(cs); setSel((s) => s && cs.find((c) => c.id === s) ? s : cs[0]?.id ?? null) }
+    try { const cs = await coach.listClients(); setClients(cs); setSel((s) => s === 'home' || cs.find((c) => c.id === s) ? s : 'home') }
     catch (e) { setErr(e.message) }
   }, [])
   useEffect(() => { loadClients() }, [loadClients])
+  // overview numbers for every student, refreshed every minute and when she comes back to the tab
+  useEffect(() => {
+    let live = true
+    const go = () => coach.getOverview().then((d) => live && setOv(d)).catch(() => {})
+    go(); const id = setInterval(go, 60000)
+    const vis = () => { if (document.visibilityState === 'visible') go() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { live = false; clearInterval(id); document.removeEventListener('visibilitychange', vis) }
+  }, [sel])
+  const open = (id) => { setSel(id); window.scrollTo({ top: 0 }) }
 
   const add = async (e) => {
     e.preventDefault(); const n = newName.trim(); if (!n) return
@@ -66,51 +80,83 @@ function Dashboard() {
 
   const current = clients.find((c) => c.id === sel)
 
+  const st = (c) => ov ? studentStats(c.id, ov) : null
+  const navBtn = (active) => `flex items-center gap-3 p-2.5 rounded-xl text-left w-full ${active ? 'bg-plum-2' : 'hover:bg-plum-2/60'}`
+  const addForm = adding && (
+    <form onSubmit={add} className="flex gap-2">
+      <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome da aluna" aria-label="Nome da aluna"
+        className="flex-1 min-w-0 h-11 rounded-xl bg-plum-2 text-cream px-3 outline-none placeholder:text-mist" />
+      <button className="h-11 px-4 rounded-xl bg-rose text-plum font-semibold text-sm">Criar</button>
+    </form>
+  )
+
   return (
-    <div className="min-h-dvh flex flex-wrap bg-ground">
-      <aside className="flex-[1_1_260px] lg:max-w-[300px] bg-plum text-cream px-5 py-7 flex flex-col gap-7">
-        <div className="flex items-center gap-3">
-          <Logo size={44} />
-          <div>
-            <div className="font-serif font-bold text-lg">{BRAND.name}</div>
-            <div className="text-xs text-mist">Personal trainer</div>
-          </div>
+    <div className="min-h-dvh lg:flex bg-ground">
+      {/* desktop sidebar */}
+      <aside className="hidden lg:flex w-[290px] shrink-0 sticky top-0 h-dvh overflow-y-auto bg-plum text-cream px-5 py-7 flex-col gap-6">
+        <div className="flex flex-col items-center gap-3 pb-5 border-b border-plum-3">
+          <img src={WORDMARK} alt={BRAND.name} className="w-[200px] h-auto" onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('div'), { className: 'font-serif font-bold text-lg', textContent: BRAND.name })) }} />
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="text-[13px] text-mist">Alunas</div>
-          {clients.map((c) => (
-            <button key={c.id} onClick={() => setSel(c.id)}
-              className={`flex items-center gap-3 p-3 rounded-xl text-left ${c.id === sel ? 'bg-plum-2' : 'hover:bg-plum-2/60'}`}>
-              <span className="w-9 h-9 rounded-full bg-rose text-plum flex items-center justify-center font-semibold text-sm shrink-0">{c.name.charAt(0).toUpperCase()}</span>
-              <span className="flex-1 font-semibold text-sm truncate">{c.name}</span>
+        <button onClick={() => open('home')} className={navBtn(sel === 'home')}>
+          <Logo size={36} /><span className="flex-1 font-semibold text-sm">Visão geral</span>
+        </button>
+        <div className="flex flex-col gap-1">
+          <div className="text-[12px] text-mist px-1 mb-1">Alunas · {clients.length}</div>
+          {clients.map((c) => { const s2 = st(c); return (
+            <button key={c.id} onClick={() => open(c.id)} className={navBtn(c.id === sel)}>
+              <span className="relative w-9 h-9 rounded-full bg-rose text-plum flex items-center justify-center font-semibold text-sm shrink-0">
+                {c.name.charAt(0).toUpperCase()}
+                {s2 && <span className={`absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full border-2 border-plum ${s2.status.dot}`} />}
+              </span>
+              <span className="flex-1 min-w-0"><span className="block font-semibold text-sm truncate">{c.name}</span>
+                {s2 && <span className="block text-[11px] text-mist truncate">{ago(s2.last)}</span>}</span>
+              {s2?.newNotes.length > 0 && <span className="w-2 h-2 rounded-full bg-rose shrink-0" title="Recado novo" />}
             </button>
-          ))}
-          {adding ? (
-            <form onSubmit={add} className="flex gap-2">
-              <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nome da aluna" aria-label="Nome da aluna"
-                className="flex-1 min-w-0 h-11 rounded-xl bg-plum-2 px-3 outline-none placeholder:text-mist" />
-              <button className="h-11 px-4 rounded-xl bg-rose text-plum font-semibold text-sm">Criar</button>
-            </form>
-          ) : (
-            <button onClick={() => setAdding(true)} className="flex items-center gap-2.5 p-3 rounded-xl border border-dashed border-plum-3 text-[#E3D3DE] text-sm">
-              <Icon.plus /> Nova aluna
-            </button>
-          )}
+          ) })}
+          <div className="mt-2">{addForm || (
+            <button onClick={() => setAdding(true)} className="flex items-center gap-2.5 p-3 w-full rounded-xl border border-dashed border-plum-3 text-[#E3D3DE] text-sm"><Icon.plus /> Nova aluna</button>
+          )}</div>
         </div>
         <p className="mt-auto text-xs text-mist leading-relaxed">Tudo salva sozinho. A aluna sempre vê a versão mais nova no link dela.{DEMO && ' (Modo demo: salvo só neste navegador.)'}</p>
         {!DEMO && <button onClick={() => supabase.auth.signOut()} className="text-left text-xs text-mist underline">Sair</button>}
       </aside>
 
-      <main className="flex-[999_1_560px] min-w-0 px-5 py-8 sm:px-10 flex flex-col gap-6">
+      {/* phone top bar: logo + student chips */}
+      <header className="lg:hidden sticky top-0 z-30 bg-plum text-cream pt-[max(12px,env(safe-area-inset-top))] pb-3 flex flex-col gap-3">
+        <div className="flex items-center justify-between px-4">
+          <img src={WORDMARK} alt={BRAND.name} className="h-12 w-auto" />
+          {!DEMO && <button onClick={() => supabase.auth.signOut()} className="text-xs text-mist underline">Sair</button>}
+        </div>
+        <nav className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" aria-label="Alunas">
+          {[{ id: 'home', name: 'Visão geral' }, ...clients].map((c) => { const s2 = c.id !== 'home' && st(c); return (
+            <button key={c.id} onClick={() => open(c.id)}
+              className={`shrink-0 flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold ${sel === c.id ? 'bg-rose text-plum' : 'bg-plum-2 text-cream'}`}>
+              {s2 && <span className={`w-2 h-2 rounded-full ${s2.status.dot}`} />}{c.id === 'home' ? c.name : first(c.name)}
+            </button>
+          ) })}
+          <button onClick={() => { setSel('home'); setAdding(true) }} aria-label="Nova aluna" className="shrink-0 h-9 w-9 rounded-full bg-plum-2 flex items-center justify-center"><Icon.plus /></button>
+        </nav>
+        {adding && <div className="px-4">{addForm}</div>}
+      </header>
+
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-10 sm:py-8 flex flex-col gap-6 max-w-[1240px]">
         {err && <p role="alert" className="text-sm text-rose-deep">{err}</p>}
-        {current ? <ClientPlan key={current.id} c={current} onChanged={loadClients} /> :
-          <div className="text-muted py-20 text-center">Crie sua primeira aluna para começar.</div>}
+        {sel === 'home' ? <Overview clients={clients} data={ov} onOpen={open} onAdd={() => setAdding(true)} />
+          : current ? <ClientPlan key={current.id} c={current} onChanged={loadClients} onBack={() => open('home')} /> : null}
       </main>
     </div>
   )
 }
 
-function ClientPlan({ c, onChanged }) {
+function ClientPlan({ c, onChanged, onBack }) {
+  const [tab, setTab] = useState('progress')
+  const [act, setAct] = useState(null)
+  useEffect(() => {
+    let live = true
+    const go = () => coach.getActivity(c.id).then((a) => live && setAct(a)).catch(() => {})
+    go(); const id = setInterval(go, 30000)
+    return () => { live = false; clearInterval(id) }
+  }, [c.id])
   const [days, setDays] = useState(null)
   const [dayId, setDayId] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -147,7 +193,7 @@ function ClientPlan({ c, onChanged }) {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-[13px] text-muted">Plano de treino</div>
+          <button onClick={onBack} className="flex items-center gap-1 text-[13px] text-muted -ml-1"><Icon.back width="16" height="16" /> Visão geral</button>
           <h1 className="font-serif text-[40px] leading-tight tracking-tight mt-1">
             <button onClick={renameClient} title="Renomear" className="text-left">{c.name}</button>
           </h1>
@@ -172,7 +218,22 @@ function ClientPlan({ c, onChanged }) {
         )}
       </AnimatePresence>
 
-      <div className="flex flex-wrap gap-6 items-start">
+      <div className="flex gap-1.5 bg-white border border-line p-1 rounded-xl self-start" role="tablist">
+        {[['progress', 'Progresso'], ['plan', 'Plano de treino']].map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`relative px-4 min-h-10 rounded-[9px] text-sm ${tab === k ? 'text-cream font-semibold' : 'text-muted font-medium'}`}>
+            {tab === k && <motion.span layoutId="coach-tab" transition={{ type: 'spring', stiffness: 520, damping: 34 }} className="absolute inset-0 rounded-[9px] bg-plum" />}
+            <span className="relative">{l}</span>
+          </button>
+        ))}
+      </div>
+
+      {tab === 'progress' && <>
+        <StudentProgress c={c} days={days || []} act={act} cardio={[]} />
+        <Activity c={c} days={days || []} act={act} />
+      </>}
+
+      {tab === 'plan' && <div className="flex flex-wrap gap-6 items-start">
         <section className="flex-[999_1_520px] min-w-0 bg-white rounded-[20px] border border-line p-4 sm:p-6 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5 bg-cream p-1 rounded-xl">
@@ -214,8 +275,7 @@ function ClientPlan({ c, onChanged }) {
           {days && days.length === 0 && <button onClick={addDay} className="h-12 rounded-xl bg-plum text-cream font-semibold">Criar primeiro treino</button>}
         </section>
 
-        <Activity c={c} days={days || []} />
-      </div>
+      </div>}
 
       <button onClick={delClient} className="self-start text-xs text-muted underline">Apagar aluna</button>
     </>
@@ -277,17 +337,9 @@ function ExerciseRow({ e, first, last, onSave, onDelete, onUp, onDown }) {
   )
 }
 
-function Activity({ c, days }) {
-  const [act, setAct] = useState(null)
+function Activity({ c, days, act }) {
   const allEx = useMemo(() => days.flatMap((d) => d.exercises.map((e) => ({ ...e, day: d.title }))), [days])
   const [exId, setExId] = useState(null)
-
-  useEffect(() => {
-    let live = true
-    const go = () => coach.getActivity(c.id).then((a) => live && setAct(a)).catch(() => {})
-    go(); const id = setInterval(go, 30000)
-    return () => { live = false; clearInterval(id) }
-  }, [c.id])
 
   const stats = useMemo(() => {
     if (!act) return null
@@ -315,16 +367,9 @@ function Activity({ c, days }) {
   const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', month: 'short', day: 'numeric' })
 
   return (
-    <section className="flex-[1_1_300px] flex flex-col gap-4">
-      <div className="bg-plum text-cream rounded-[20px] p-5 flex flex-col gap-2">
-        <div className="text-[13px] text-mist">Último treino</div>
-        {stats?.lastDate ? <>
-          <div className="font-serif text-[26px] font-bold leading-tight">{stats.lastDay || 'Treino'}</div>
-          <div className="text-[13px] text-[#E3D3DE]">{stats.lastSets} séries feitas · {fmt(stats.lastDate)}</div>
-        </> : <div className="text-sm text-[#E3D3DE]">Nada registrado ainda. Mande o link para ela!</div>}
-      </div>
-
+    <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
       <div className="bg-white border border-line rounded-[20px] p-5 flex flex-col gap-3.5">
+        <div className="text-[13px] text-muted -mb-2">Evolução de carga</div>
         <div className="flex items-center justify-between gap-2">
           <select value={chartEx || ''} onChange={(e) => setExId(e.target.value)} aria-label="Exercício do gráfico de carga"
             className="font-semibold bg-transparent outline-none min-w-0 truncate">
@@ -351,7 +396,7 @@ function Activity({ c, days }) {
         {act?.notes?.length ? act.notes.map((n) => (
           <div key={n.id} className="flex flex-col gap-0.5">
             <p className="text-sm text-plum-3 leading-relaxed">"{n.body}"</p>
-            <span className="text-xs text-muted">{fmt(n.created_at.slice(0, 10))}</span>
+            <span className="text-xs text-muted">{fmt(localDay(n.created_at))}</span>
           </div>
         )) : <p className="text-sm text-muted">Nenhum recado ainda.</p>}
       </div>
