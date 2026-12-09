@@ -423,7 +423,7 @@ function DemoSheet({ e, t, onClose }) {
         <div className="px-4">
           <div className="relative aspect-[4/5] max-h-[56dvh] w-full rounded-[22px] overflow-hidden bg-plum-2 flex items-center justify-center">
             {vs?.kind === 'youtube' && <iframe src={vs.src} title={e.name} className="absolute inset-0 w-full h-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />}
-            {vs?.kind === 'file' && <video src={vs.src} className="absolute inset-0 w-full h-full object-cover" controls playsInline loop autoPlay muted />}
+            {vs?.kind === 'file' && <video src={vs.src} poster={vs.thumb} preload="metadata" className="absolute inset-0 w-full h-full object-contain" controls playsInline loop autoPlay muted />}
             {!vs && <span className="text-mist text-[15px] flex items-center gap-2"><Icon.video /> {t.noVideo}</span>}
           </div>
         </div>

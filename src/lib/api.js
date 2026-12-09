@@ -311,6 +311,10 @@ export function videoSource(url) {
   if (!url) return null
   const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/)
   if (m) return { kind: 'youtube', id: m[1], src: `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&playsinline=1`, thumb: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` }
-  if (/^https:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(url)) return { kind: 'file', src: url }
+  if (/^https:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(url)) {
+    // videos the coach uploaded have a first-frame poster stored next to them (same name, .jpg)
+    const mine = url.includes('/storage/v1/object/public/exercise-videos/')
+    return { kind: 'file', src: url, thumb: mine ? url.replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg') : undefined, uploaded: mine }
+  }
   return null
 }

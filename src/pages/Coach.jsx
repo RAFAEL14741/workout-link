@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { coach, supabase, DEMO, videoSource } from '../lib/api.js'
+import { uploadVideo, removeStored, purgeClientVideos, UserError } from '../lib/videoUpload.js'
 import { Icon, Logo, BRAND } from '../components/ui.jsx'
 import { useConfirm, useUndo } from '../components/safety.jsx'
 import { Overview, StudentProgress, studentStats, ago, first, localDay } from './CoachHome.jsx'
@@ -200,11 +201,11 @@ function ClientPlan({ c, archived, onOpen, onChanged, onBack }) {
     const n = day.exercises.length
     if (await ask({ title: `Apagar "${day.title}"?`, danger: true, word: 'APAGAR', cta: 'Apagar treino',
       body: `Apaga o treino, ${n === 1 ? 'o exercício' : `os ${n} exercícios`} e todo o histórico de séries deles. Não dá para desfazer.` }))
-      run(() => coach.deleteDay(day.id))
+      run(async () => { await coach.deleteDay(day.id); day.exercises.forEach((x) => removeStored(x.video_url)) })
   }
   const delExercise = async (e) => {
     if (await ask({ title: `Remover ${e.name}?`, cta: 'Remover', danger: true, body: 'O histórico de séries desse exercício também é apagado.' }))
-      undo.later(`${e.name} removido`, () => coach.deleteExercise(e.id), e.id)
+      undo.later(`${e.name} removido`, async () => { await coach.deleteExercise(e.id); removeStored(e.video_url) }, e.id)
   }
   const renameClient = () => { const n = window.prompt('Nome da aluna', c.name); if (n?.trim()) coach.renameClient(c.id, n.trim()).then(onChanged) }
   const resetLink = async () => {
@@ -221,7 +222,7 @@ function ClientPlan({ c, archived, onOpen, onChanged, onBack }) {
   const delClient = async () => {
     if (await ask({ title: `Apagar ${c.name} para sempre?`, danger: true, word: 'APAGAR', cta: 'Apagar para sempre',
       body: 'Apaga a aluna, o plano, todas as séries, cardios e recados. Não dá para desfazer.' }))
-      coach.deleteClient(c.id).then(onChanged).then(onBack).catch((e) => setErr(e.message))
+      coach.deleteClient(c.id).then(() => purgeClientVideos(c.id)).then(onChanged).then(onBack).catch((e) => setErr(e.message))
   }
 
   const move = (i, dir) => run(async () => {
@@ -312,7 +313,7 @@ function ClientPlan({ c, archived, onOpen, onChanged, onBack }) {
           )}
 
           {day?.exercises.filter((e) => !undo.hidden(e.id)).map((e, i, arr) => (
-            <ExerciseRow key={e.id} e={e} first={i === 0} last={i === arr.length - 1}
+            <ExerciseRow key={e.id} e={e} clientId={c.id} first={i === 0} last={i === arr.length - 1}
               onSave={(patch) => run(() => coach.updateExercise(e.id, patch))}
               onDelete={() => delExercise(e)}
               onUp={() => move(i, -1)} onDown={() => move(i, 1)} />
@@ -344,7 +345,7 @@ function ClientPlan({ c, archived, onOpen, onChanged, onBack }) {
   )
 }
 
-function ExerciseRow({ e, first, last, onSave, onDelete, onUp, onDown }) {
+function ExerciseRow({ e, clientId, first, last, onSave, onDelete, onUp, onDown }) {
   const [v, setV] = useState(e)
   const [open, setOpen] = useState(false)
   useEffect(() => setV(e), [e])
@@ -355,6 +356,29 @@ function ExerciseRow({ e, first, last, onSave, onDelete, onUp, onDown }) {
   }
   const f = (k) => ({ value: v[k] ?? '', onChange: (ev) => setV((x) => ({ ...x, [k]: ev.target.value })), onBlur: () => commit(k) })
   const vs = videoSource(v.video_url)
+  const [up, setUp] = useState(null)       // { stage: 'prepare' | 'upload', pct }
+  const [upErr, setUpErr] = useState('')
+  const [sure, setSure] = useState(false)
+  const pick = 'flex items-center gap-2 h-11 px-4 rounded-xl bg-plum text-cream text-sm font-semibold cursor-pointer focus-within:ring-2 focus-within:ring-rose'
+  const onPick = async (ev) => {
+    const file = ev.target.files?.[0]; ev.target.value = ''
+    if (!file) return
+    setUpErr(''); setUp({ stage: 'prepare', pct: 0 })
+    try {
+      const old = e.video_url
+      const url = await uploadVideo(file, clientId, { onStage: (stage) => setUp((x) => ({ ...(x || {}), stage })), onProgress: (pct) => setUp((x) => ({ ...(x || {}), pct })) })
+      setV((x) => ({ ...x, video_url: url })); onSave({ video_url: url })
+      removeStored(old) // replaced: free the old file
+    } catch (err) {
+      setUpErr(err instanceof UserError ? err.message : 'Não deu certo. Tente de novo (ou use o link do YouTube).')
+      if (!(err instanceof UserError)) console.error(err)
+    } finally { setUp(null) }
+  }
+  const dropVideo = () => {
+    if (!sure) { setSure(true); setTimeout(() => setSure(false), 4000); return }
+    const old = e.video_url
+    setSure(false); setV((x) => ({ ...x, video_url: '' })); onSave({ video_url: '' }); removeStored(old)
+  }
   const inp = 'h-10 rounded-lg border border-transparent hover:border-line focus:border-rose bg-transparent px-2 outline-none min-w-0'
   const setsReps = (
     <label className="flex items-center text-sm text-muted shrink-0">
@@ -388,11 +412,42 @@ function ExerciseRow({ e, first, last, onSave, onDelete, onUp, onDown }) {
         <input {...f('note')} placeholder="Dica para a aluna (opcional)" aria-label="Dica" className={`${inp} flex-1 text-[13px] text-muted`} />
       </div>
       {open && (
-        <div className="pl-7 flex flex-col gap-2">
-          <input {...f('video_url')} placeholder="Cole o link do YouTube / Shorts (ou .mp4)" aria-label="Link do vídeo"
+        <div className="pl-7 flex flex-col gap-2.5">
+          {vs?.kind === 'file' ? (
+            <div className="flex items-end gap-3">
+              <video src={vs.src} poster={vs.thumb} controls playsInline preload="metadata" className="w-28 aspect-[3/4] rounded-lg bg-plum object-contain" />
+              <button onClick={dropVideo} className={`text-xs underline ${sure ? 'text-rose-deep font-semibold' : 'text-muted'}`}>
+                {sure ? 'Tem certeza? Toque de novo' : 'Remover vídeo'}
+              </button>
+            </div>
+          ) : vs?.thumb && <img src={vs.thumb} alt="Prévia do vídeo" className="w-40 rounded-lg" />}
+
+          {!DEMO && (
+            <div className="flex flex-wrap gap-2">
+              <label className={`${pick} ${up ? 'opacity-50 pointer-events-none' : ''}`}>
+                <input type="file" accept="video/*" className="sr-only" disabled={!!up} onChange={onPick} aria-label="Escolher vídeo da galeria" />
+                <Icon.video /> {vs?.kind === 'file' ? 'Trocar vídeo' : 'Escolher da galeria'}
+              </label>
+              <label className={`${pick} ${up ? 'opacity-50 pointer-events-none' : ''}`}>
+                <input type="file" accept="video/*" capture="environment" className="sr-only" disabled={!!up} onChange={onPick} aria-label="Gravar vídeo agora" />
+                <Icon.video /> Gravar agora
+              </label>
+            </div>
+          )}
+          {up && (
+            <div role="status" className="flex flex-col gap-1.5">
+              <div className="h-1.5 rounded-full bg-line overflow-hidden"><div className="h-full bg-rose-deep transition-[width] duration-300" style={{ width: `${up.stage === 'upload' ? 100 : Math.max(4, Math.round(up.pct * 100))}%` }} /></div>
+              <p className="text-xs text-muted">{up.stage === 'upload' ? 'Enviando… não feche essa tela.' : `Deixando o vídeo leve para o celular dela… ${Math.round(up.pct * 100)}%`}</p>
+            </div>
+          )}
+          {upErr && <p role="alert" className="text-xs text-rose-deep">{upErr}</p>}
+
+          <input {...f('video_url')} placeholder="Ou cole o link do YouTube / Shorts" aria-label="Link do vídeo"
             className="h-10 rounded-lg border border-line focus:border-rose bg-white px-3 outline-none text-sm" />
-          <p className="text-xs text-muted">Dica: grave o exercício, suba no YouTube como <b>não listado</b> e cole o link aqui.</p>
-          {vs?.thumb && <img src={vs.thumb} alt="Prévia do vídeo" className="w-40 rounded-lg" />}
+          <p className="text-xs text-muted">
+            {DEMO ? 'No modo demo só funciona o link. Na conta real você escolhe o vídeo da galeria.'
+              : 'Escolha um vídeo da galeria ou grave agora. O app deixa o vídeo leve sozinho (ideal: 10 a 30 segundos).'}
+          </p>
         </div>
       )}
     </div>

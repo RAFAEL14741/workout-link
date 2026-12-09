@@ -2,8 +2,8 @@ import { chromium } from 'playwright'
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' })
 const errs = []
 const ok = (name, v) => console.log(`${v ? 'PASS' : 'FAIL'}  ${name}`)
-const step = async (name, fn) => { try { const v = await fn(); ok(name, v !== false) } catch (e) { ok(name + ' :: ' + e.message.split('\n')[0].slice(0, 110), false) } }
-const B = 'http://localhost:4173'
+const step = async (name, fn) => { try { const v = await fn(); ok(name, v !== false) } catch (e) { ok(name + ' :: ' + (process.env.FULL ? e.message.slice(0,500) : e.message.split('\n')[0].slice(0, 110)), false) } }
+const B = process.env.B || 'http://localhost:4173'
 const esc = async (pg) => { for (let i = 0; i < 2; i++) { await pg.keyboard.press('Escape'); await pg.waitForTimeout(250) } }
 // ---------- CLIENT ----------
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
@@ -14,7 +14,7 @@ await step('client: type kg + tick set → ring moves', async () => {
   const kg = p.locator('input[inputmode="decimal"]').first(); await kg.fill('42.5'); await kg.blur()
   await p.locator('main button[aria-pressed], article button[aria-pressed]').first().click(); await p.waitForTimeout(600)
   return (await p.locator('header').innerText()) !== before })
-await step('client: switch to Treino B', async () => { await p.getByRole('button', { name: 'Treino B' }).first().click(); await p.waitForTimeout(500); return !/Pernas/.test(await p.locator('header').innerText()) })
+await step('client: switch to Treino B', async () => { await p.getByRole('tab', { name: 'Treino B' }).first().click(); await p.waitForTimeout(500); return !/Pernas/.test(await p.locator('header').innerText()) })
 await step('client: language EN and back', async () => { await p.getByLabel('Language / Idioma').click(); await p.waitForTimeout(300); const en = /Hi /.test(await p.locator('header').innerText()); await p.getByLabel('Language / Idioma').click(); return en })
 await esc(p); await p.locator('nav button').nth(1).click(); await p.waitForTimeout(600)
 const rows = async () => p.locator('ul li').count()
@@ -93,14 +93,14 @@ await esc(d)
 await step('coach: delete forever only from archive + APAGAR', async () => {
   const noDirect = !(await d.getByRole('button', { name: /Apagar aluna|Apagar para sempre/ }).count())
   await d.getByRole('button', { name: 'Arquivar aluna' }).click(); await d.getByRole('alertdialog').getByRole('button', { name: 'Arquivar' }).click(); await d.waitForTimeout(900)
-  await d.locator('aside').getByText(/Arquivadas · 1/).click(); await d.waitForTimeout(300); await d.locator('aside').getByText('Mariana').click(); await d.waitForTimeout(800)
+  if (!(await d.locator('aside').getByText('Mariana').count())) { await d.locator('aside').getByText(/Arquivadas · 1/).click(); await d.waitForTimeout(300) } await d.locator('aside').getByText('Mariana').click(); await d.waitForTimeout(800)
   await d.getByRole('button', { name: 'Apagar para sempre' }).click(); await d.waitForTimeout(300)
   const dlg = d.getByRole('alertdialog'); const dis = await dlg.getByRole('button', { name: 'Apagar para sempre' }).isDisabled()
   await dlg.locator('input').fill('APAGAR'); await dlg.getByRole('button', { name: 'Apagar para sempre' }).click(); await d.waitForTimeout(1000)
   return noDirect && dis && !(await d.locator('aside').getByText('Mariana').count()) })
 await esc(d)
 await step('coach: Nova aluna creates a student with a name link', async () => {
-  await d.locator('aside').getByText('Nova aluna').click(); await d.getByLabel('Nome da aluna').fill('Teste Silva'); await d.getByRole('button', { name: 'Criar' }).click(); await d.waitForTimeout(1000)
+  await d.locator('aside').getByText('Nova aluna').click(); await d.getByLabel('Nome da aluna').locator('visible=true').fill('Teste Silva'); await d.getByRole('button', { name: 'Criar' }).click(); await d.waitForTimeout(1000)
   return /teste-[a-z0-9]{6}/.test(await d.locator('main').innerText()) })
 await step('coach: WhatsApp button carries the link', async () => /teste-/.test(decodeURIComponent(await d.getByText('Enviar no WhatsApp').getAttribute('href'))))
 await step('phone 320: no sideways overflow (client + coach)', async () => {

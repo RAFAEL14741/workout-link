@@ -3,7 +3,7 @@
 // - /assets/* (hashed, never change): cache first
 // - icons, logo, Google Fonts, YouTube thumbnails: show cached, refresh in background
 // Supabase data is NOT cached here; the app caches it itself (src/lib/api.js).
-const V = 'wl-v3'
+const V = 'wl-v4'
 const SCOPE = new URL(self.registration.scope)
 const SHELL = new URL('index.html', SCOPE).href
 
