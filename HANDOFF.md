@@ -135,3 +135,11 @@ Files: `brand/` (README, board.png, fancy-options.png, jr-mono.svg, source/ with
 - Tests: `qa/flow-test.mjs` (Playwright, demo mode, 25 flows, run against `vite preview` on :4173) all PASS, 0 console errors; real-DB SQL test (archive kills link, history kept, restore new link, notes in history, other coach blocked) PASS, rolled back.
 - Netlify project `jhennyffer-rodrigues` (id 9f54f3ed-9572-4398-8e72-ed60c3b74427) created + env vars set; NOT linked/deployed yet (sandbox can't reach Netlify upload; link the GitHub repo in Netlify UI → auto-deploys on push).
 - Known: removing an exercise deletes its logged history (cascade). Future: soft-delete exercises.
+
+## Chat 6 (Dec 9): Netlify LIVE + real-account test PASSED
+- **Live (production): https://jhennyffer-rodrigues.netlify.app** (Netlify project jhennyffer-rodrigues, linked to RAFAEL14741/workout-link, main, `npm run build` → `dist`, auto-deploys on push, first deploy 17 s). Coach: `/coach`, demo: `/w/demo` + `/coach?demo`. GitHub Pages copy still exists.
+- Supabase Auth Site URL = the Netlify URL. Coach user created by Rafael (jhensantos1704@gmail.com, confirmed). Password stays with her/Rafael, never typed by Claude.
+- Netlify's "Powered by Netlify" badge (free-plan default, injected via `/.netlify/scripts/hud`, NOT in our code) turned OFF: Project configuration → General → Powered by Netlify badge → Configure → untick → Save. No redeploy needed. Verified gone on the live page.
+- Real-account test on live Supabase (Chrome, her login, test student "Teste Claude"): create student, add exercise (name saves when the field loses focus), client link shows plan, log set (20 kg x10, "Tudo sincronizado"), coach dashboard shows "Treinou hoje" + 1/3 KPI, records + calendar, tap-a-day sheet (Série 1 20 kg x10), archive (old link = "Esse link não funciona mais", history kept), restore (new link, history kept), archive again + APAGAR delete. DB check after: 0 test rows, 0 leftover set_logs. Rafael + Angelina (real students) untouched.
+- NOT yet done on a real iPhone: install card/home-screen app, rest-timer sound, WhatsApp in-app browser, cardio logging on live. Do with Rafael's phone.
+- Still open: soft-delete exercises (removing an exercise still cascades its set history).
